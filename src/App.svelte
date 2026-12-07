@@ -26,6 +26,7 @@
   import { readPayloadPosition, writePayloadPosition } from './lib/storage/payload-position'
   import type { BookRecord } from './lib/storage/types'
   import { debounce } from './lib/util/debounce'
+  import { queryValue } from './lib/util/query-value'
 
   // Single-page app (§3.3): views switch in state. M2 has the library and
   // the reader; settings and catalog land in later milestones.
@@ -153,9 +154,12 @@
     state: EntryState,
     mode: 'replace' | 'push' = 'replace',
   ): void {
-    const url = new URL(location.pathname, location.href)
-    if (show.book) url.searchParams.set('book', show.book)
-    else if (show.catalog) url.searchParams.set('catalog', show.catalog)
+    const search = show.book
+      ? `?book=${queryValue(show.book)}`
+      : show.catalog
+        ? `?catalog=${queryValue(show.catalog)}`
+        : ''
+    const url = location.pathname + search
     if (mode === 'push') history.pushState(state, '', url)
     else history.replaceState(state, '', url)
   }
