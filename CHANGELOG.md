@@ -2,6 +2,12 @@
 
 Notable changes to READ.html, described from the reader's point of view. Implementation detail lives in the git history. This project follows [Semantic Versioning](https://semver.org).
 
+## [0.13.1] — 2026-12-07
+
+### Changed
+
+- A book or catalog link in the address bar shows its web address as written, so it is easier to read and copy.
+
 ## [0.13.0] — 2026-11-19
 
 ### Added
