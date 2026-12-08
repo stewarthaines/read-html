@@ -2,6 +2,18 @@
 
 Living acceptance criteria, extracted from and subordinate to `docs/BOOTSTRAP.md` (the founding spec). Every feature lands as: (1) acceptance criteria here, (2) a failing e2e or unit test, (3) implementation to green.
 
+## Books that follow a catalog's builds (post-0.13)
+
+An author testing a book on a device sends a new build to their catalog from the editor, picks up the phone, and wants the new build in front of them. Going back to the library to trigger the update check, opening the book, and pressing Update in its settings is three steps every round. A reader of someone else's book still wants to be asked first.
+
+Accepted when (e2e: `e2e/catalog.spec.ts`; unit: `tests/saved-catalogs.test.ts`):
+
+- Each saved catalog has a second toggle beside "Trust books from this catalog": "Update books from this catalog automatically", off by default, shown only on the active catalog as trust is, and persisted with the saved catalog.
+- The update check (see "Updates from catalogs") also runs whenever the page becomes visible again, including while a book is open.
+- When the open book has an update offered by a catalog with automatic updates on, the reader takes it without asking, exactly as its Update button does: the new version replaces the held copy and reopens at the same fraction, and consent given to the old copy carries over. This happens when the check finds the offer while the book is open, and when a book with such an offer is opened, once its first page is showing.
+- An automatic update of a given version is tried once. If it fails, the settings button keeps its mark and the settings dialog's Update stays available.
+- Books that are not open are not downloaded automatically; their library covers carry the update badge as before. Updates offered by catalogs without the toggle behave as before.
+
 ## Page edges for the mouse, and keys a book keeps (post-0.12)
 
 On a desktop the toolbar's Previous and Next buttons are small and far from the text. The blank margin either side of the book is a large, easy target for turning the page. And a book that runs a game or other interactive page (a PuzzleScript puzzle) needs the arrow keys for itself.

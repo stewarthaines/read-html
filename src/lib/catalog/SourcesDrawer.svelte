@@ -1,7 +1,13 @@
 <script lang="ts">
   import { t } from '../i18n/index.svelte'
   import { backdropClose } from '../ui/backdrop.svelte'
-  import { removeCatalog, savedCatalogs, setCatalogTrust, type SavedCatalog } from './saved.svelte'
+  import {
+    removeCatalog,
+    savedCatalogs,
+    setCatalogFollow,
+    setCatalogTrust,
+    type SavedCatalog,
+  } from './saved.svelte'
 
   interface Props {
     /** URL of the catalog currently displayed, or null on the collection. */
@@ -53,7 +59,7 @@
             <!-- Trust and removal apply to the catalog you're viewing, so they
                  appear only on the active one. -->
             {#if active}
-              <label class="trust">
+              <label class="toggle">
                 <input
                   type="checkbox"
                   checked={saved.trustBooks}
@@ -61,6 +67,15 @@
                     setCatalogTrust(saved.url, (event.currentTarget as HTMLInputElement).checked)}
                 />
                 {t('Trust books from this catalog')}
+              </label>
+              <label class="toggle">
+                <input
+                  type="checkbox"
+                  checked={saved.followBuilds}
+                  onchange={(event) =>
+                    setCatalogFollow(saved.url, (event.currentTarget as HTMLInputElement).checked)}
+                />
+                {t('Update books from this catalog automatically')}
               </label>
               <button
                 class="remove"
@@ -160,7 +175,7 @@
     font-weight: bold;
   }
 
-  .trust {
+  .toggle {
     display: flex;
     align-items: center;
     gap: 0.25rem;

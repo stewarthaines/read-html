@@ -5,6 +5,7 @@ import {
   removeCatalog,
   saveCatalog,
   savedCatalogs,
+  setCatalogFollow,
   setCatalogTrust,
 } from '../src/lib/catalog/saved.svelte'
 import { LS_CATALOGS } from '../src/lib/storage/keys'
@@ -18,7 +19,12 @@ test('starts empty; saving persists under the readhtml key', () => {
   expect(savedCatalogs()).toEqual([])
   saveCatalog('http://example.test/catalog.xml', 'Example')
   expect(JSON.parse(localStorage.getItem(LS_CATALOGS) ?? '[]')).toEqual([
-    { url: 'http://example.test/catalog.xml', title: 'Example', trustBooks: false },
+    {
+      url: 'http://example.test/catalog.xml',
+      title: 'Example',
+      trustBooks: false,
+      followBuilds: false,
+    },
   ])
 })
 
@@ -51,6 +57,21 @@ test('malformed entries are dropped, valid ones kept', () => {
   )
   reloadCatalogs()
   expect(savedCatalogs()).toEqual([
-    { url: 'http://ok.test/c.xml', title: 'http://ok.test/c.xml', trustBooks: false },
+    {
+      url: 'http://ok.test/c.xml',
+      title: 'http://ok.test/c.xml',
+      trustBooks: false,
+      followBuilds: false,
+    },
   ])
+})
+
+test('automatic updates toggle persists, independent of trust', () => {
+  saveCatalog('http://example.test/c.xml', 'C')
+  setCatalogFollow('http://example.test/c.xml', true)
+  reloadCatalogs()
+  expect(savedCatalogs()[0]).toMatchObject({ followBuilds: true, trustBooks: false })
+  setCatalogFollow('http://example.test/c.xml', false)
+  reloadCatalogs()
+  expect(savedCatalogs()[0].followBuilds).toBe(false)
 })

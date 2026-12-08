@@ -443,3 +443,64 @@ test('the library marks a book a saved catalog has a newer version of, and the r
   await expect(page.getByRole('listitem').filter({ hasText: 'Versioned Book' })).toHaveCount(1)
   await expect(card).not.toHaveAccessibleName(/Update available/)
 })
+
+async function followRichCatalog(page: Page) {
+  const drawer = await openSources(page)
+  await drawer
+    .getByRole('checkbox', { name: 'Update books from this catalog automatically' })
+    .check()
+  await drawer.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('heading', { name: 'Rich Catalog' })).toBeVisible()
+}
+
+test('a book from a catalog that updates automatically takes its update on opening', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.setInputFiles('input[type=file]', 'fixtures/build/versioned-v1.epub')
+  const section = page.frameLocator('iframe')
+  await expect(section.getByRole('heading', { name: 'Version One' })).toBeVisible()
+  await page.getByRole('button', { name: 'Library' }).click()
+
+  await loadRichCatalog(page)
+  await followRichCatalog(page)
+  await page.getByRole('button', { name: 'Library' }).click()
+
+  // Opening the book updates it with no press: version two, mark gone, one copy.
+  await page.getByRole('button', { name: /^Versioned Book/ }).click()
+  await expect(section.getByRole('heading', { name: 'Version Two' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Library' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Versioned Book' })).toHaveCount(1)
+})
+
+test('coming back to the page checks for updates, and the open book takes one automatically', async ({
+  page,
+}) => {
+  // The catalog first dates the entry before the held copy: no update yet.
+  let offering = false
+  await page.route(RICH_URL, async (route) => {
+    const response = await route.fetch()
+    const body = await response.text()
+    await route.fulfill({
+      response,
+      body: offering ? body : body.replace('2026-06-02T00:00:00Z', '2019-01-01T00:00:00Z'),
+    })
+  })
+  await page.goto('/')
+  await page.setInputFiles('input[type=file]', 'fixtures/build/versioned-v1.epub')
+  const section = page.frameLocator('iframe')
+  await expect(section.getByRole('heading', { name: 'Version One' })).toBeVisible()
+  await page.getByRole('button', { name: 'Library' }).click()
+  await loadRichCatalog(page)
+  await followRichCatalog(page)
+  await page.getByRole('button', { name: 'Library' }).click()
+
+  await page.getByRole('button', { name: /^Versioned Book/ }).click()
+  await expect(section.getByRole('heading', { name: 'Version One' })).toBeVisible()
+
+  // A new build lands while the reader is away; the page becomes visible again.
+  offering = true
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(section.getByRole('heading', { name: 'Version Two' })).toBeVisible()
+})

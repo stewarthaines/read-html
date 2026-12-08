@@ -1,13 +1,16 @@
 // Saved catalog URLs (§3.2 app state, §3.7): localStorage-backed reactive
 // list. Each read/write is try/catch-wrapped with defaults on failure.
 // `trustBooks` is §3.4 step 4's publisher-allowlist model: books acquired
-// through a trusted catalog are auto-consented at import.
+// through a trusted catalog are auto-consented at import. `followBuilds`
+// lets the open book take that catalog's updates without asking (an author
+// testing their own builds on a device; docs/SPEC.md).
 import { LS_CATALOGS } from '../storage/keys'
 
 export interface SavedCatalog {
   url: string
   title: string
   trustBooks: boolean
+  followBuilds: boolean
 }
 
 function sanitize(value: unknown): SavedCatalog[] {
@@ -20,6 +23,7 @@ function sanitize(value: unknown): SavedCatalog[] {
         url: raw.url,
         title: typeof raw.title === 'string' ? raw.title : raw.url,
         trustBooks: raw.trustBooks === true,
+        followBuilds: raw.followBuilds === true,
       },
     ]
   })
@@ -50,7 +54,7 @@ export function savedCatalogs(): SavedCatalog[] {
 
 export function saveCatalog(url: string, title: string): void {
   if (state.list.some((entry) => entry.url === url)) return
-  state.list = [...state.list, { url, title: title || url, trustBooks: false }]
+  state.list = [...state.list, { url, title: title || url, trustBooks: false, followBuilds: false }]
   save(state.list)
 }
 
@@ -61,6 +65,11 @@ export function removeCatalog(url: string): void {
 
 export function setCatalogTrust(url: string, trustBooks: boolean): void {
   state.list = state.list.map((entry) => (entry.url === url ? { ...entry, trustBooks } : entry))
+  save(state.list)
+}
+
+export function setCatalogFollow(url: string, followBuilds: boolean): void {
+  state.list = state.list.map((entry) => (entry.url === url ? { ...entry, followBuilds } : entry))
   save(state.list)
 }
 

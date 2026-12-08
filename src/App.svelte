@@ -96,6 +96,36 @@
     untrack(() => void checkForUpdates())
   })
 
+  // Coming back to the page (the phone picked up after a send from the
+  // editor) checks again, a book open or not.
+  function handleVisibilityChange(): void {
+    if (document.visibilityState === 'visible') void checkForUpdates()
+  }
+
+  // The open book takes an update from a catalog set to update automatically,
+  // whether the offer turns up while it is open or it is opened with one
+  // waiting. Each version is tried once; a failure leaves the settings mark
+  // and its Update button (docs/SPEC.md, following builds).
+  // Not reactive on purpose: the effect only reads it.
+  const autoTried: string[] = []
+  // The book that has reported a place: an update waits until the open book
+  // has laid out its first page, so the reader is never torn down mid-load.
+  let placedId = $state<string | null>(null)
+  $effect(() => {
+    const book = current
+    const offer = book && !book.embedded ? updates.get(book.id) : undefined
+    if (!book || !offer || placedId !== book.id) return
+    if (!savedCatalogs().some((c) => c.url === offer.feedUrl && c.followBuilds)) return
+    const key = `${book.id} ${offer.version}`
+    if (autoTried.includes(key)) return
+    autoTried.push(key)
+    untrack(() => {
+      handleBookUpdate().catch((cause: unknown) => {
+        console.error('Automatic update failed:', cause)
+      })
+    })
+  })
+
   onMount(() => {
     void storage.then((backend) => {
       volatileStorage = backend.kind === 'memory'
@@ -236,6 +266,9 @@
     }
     await updateBook(record.id, { lastOpened: Date.now() })
     lastCfi = null
+    // Until this book reports a place, an update falls back to its record's
+    // fraction rather than the last book's.
+    lastFraction = 0
     const fromCatalog = restore ? restore.fromCatalog : browsing
     // What the library shows when the reader closes: the catalog the book
     // came from, else the collection (a consumed deep link must not return).
@@ -413,6 +446,7 @@
     lastCfi = location.cfi
     lastFraction = location.fraction
     if (!current) return
+    placedId = current.id
     if (current.embedded) persistPayloadPosition(current.id, location.cfi)
     else persistPosition(current.id, location.cfi, location.fraction)
   }
@@ -478,6 +512,8 @@
     }
   }
 </script>
+
+<svelte:document onvisibilitychange={handleVisibilityChange} />
 
 <svelte:window
   ondragover={(event) => event.preventDefault()}

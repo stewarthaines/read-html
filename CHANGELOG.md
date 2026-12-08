@@ -2,6 +2,13 @@
 
 Notable changes to READ.html, described from the reader's point of view. Implementation detail lives in the git history. This project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- A catalog can update its books automatically: the book you have open switches to the new version as soon as it is published.
+- Coming back to READ.html checks your catalogs for newer versions, even with a book open.
+
 ## [0.13.1] — 2026-12-07
 
 ### Changed
