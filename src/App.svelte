@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte'
+  import { onMount, tick, untrack } from 'svelte'
   import { downloadBook } from './lib/catalog/download'
+  import { nudgeRepaint } from './lib/ui/repaint'
   import { fetchCatalog } from './lib/catalog/feed'
   import { savedCatalogs } from './lib/catalog/saved.svelte'
   import { carryOver, findUpdates, type CatalogUpdate } from './lib/catalog/updates'
@@ -501,6 +502,8 @@
     persistPosition.flush()
     persistPayloadPosition.flush()
     current = undefined
+    // After the reader's frames are gone (see repaint.ts).
+    void tick().then(() => nudgeRepaint())
     await refresh()
     void checkForUpdates()
   }

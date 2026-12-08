@@ -14,6 +14,7 @@ Notable changes to READ.html, described from the reader's point of view. Impleme
 ### Fixed
 
 - A book updated from the catalog list keeps your place and your choice about interactive features, instead of starting over and asking again.
+- Going back from a book to the library or a catalog no longer sometimes leaves a blank screen until you touch it.
 
 ## [0.13.1] — 2026-12-07
 
