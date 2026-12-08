@@ -10,6 +10,10 @@ Notable changes to READ.html, described from the reader's point of view. Impleme
 - Coming back to READ.html checks your catalogs for newer versions, even with a book open.
 - Downloads and updates from a catalog show how far they have got, and an updating book says so while it downloads.
 
+### Fixed
+
+- A book updated from the catalog list keeps your place and your choice about interactive features, instead of starting over and asking again.
+
 ## [0.13.1] — 2026-12-07
 
 ### Changed

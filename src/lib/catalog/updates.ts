@@ -58,3 +58,22 @@ export async function findUpdates(
   }
   return updates
 }
+
+/**
+ * What a newer copy takes from the one it replaces: the place, as a fraction
+ * (the old CFI may not survive the edits), and the reader's scripting
+ * consent unless the download recorded its own (a trusted catalog). Nothing
+ * when the download is byte-identical to the held copy (same id).
+ */
+export function carryOver(
+  previous: BookRecord,
+  downloaded: BookRecord,
+  fraction: number,
+): Partial<BookRecord> {
+  if (downloaded.id === previous.id) return {}
+  const patch: Partial<BookRecord> = { position: null, fraction }
+  if (downloaded.scriptingConsent === undefined && previous.scriptingConsent !== undefined) {
+    patch.scriptingConsent = previous.scriptingConsent
+  }
+  return patch
+}

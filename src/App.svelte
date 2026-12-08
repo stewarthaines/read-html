@@ -3,7 +3,7 @@
   import { downloadBook } from './lib/catalog/download'
   import { fetchCatalog } from './lib/catalog/feed'
   import { savedCatalogs } from './lib/catalog/saved.svelte'
-  import { findUpdates, type CatalogUpdate } from './lib/catalog/updates'
+  import { carryOver, findUpdates, type CatalogUpdate } from './lib/catalog/updates'
   import { downloadFileName, saveBlob } from './lib/library/download'
   import { locale, t } from './lib/i18n/index.svelte'
   import { formatProgress, type FetchProgress } from './lib/catalog/fetch-progress'
@@ -274,6 +274,8 @@
       id: record.id,
       file,
       position: record.position,
+      // An update taken from the catalog view kept only the place's fraction.
+      startFraction: record.position === null && record.fraction > 0 ? record.fraction : undefined,
       scriptingConsent: record.scriptingConsent,
       downloadName: downloadFileName(record),
       sourceUrl: record.sourceUrl,
@@ -351,7 +353,11 @@
   // bytes import under their own content hash; drop the prior record unless the
   // download turned out to be byte-identical (same id — a no-op update). The
   // entry then offers Open rather than opening, like a fresh download.
+  // An update taken from the catalog view: the new copy keeps the old one's
+  // place and consent, as the reader's Update does.
   async function handleUpdate(previous: BookRecord, updated: BookRecord): Promise<void> {
+    const carried = carryOver(previous, updated, previous.fraction)
+    if (Object.keys(carried).length > 0) await updateBook(updated.id, carried)
     if (updated.id !== previous.id) {
       await (await storage).delete(previous.id)
       await deleteBook(previous.id)
@@ -399,13 +405,7 @@
       catalogVersion: offer.version,
       catalogUrl: offer.feedUrl,
       lastOpened: Date.now(),
-    }
-    if (replaced) {
-      patch.position = null
-      patch.fraction = fraction
-      if (downloaded.scriptingConsent === undefined && previous.scriptingConsent !== undefined) {
-        patch.scriptingConsent = previous.scriptingConsent
-      }
+      ...carryOver(previous, downloaded, fraction),
     }
     await updateBook(downloaded.id, patch)
     if (replaced) {

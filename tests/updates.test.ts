@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CatalogEntry, CatalogFeed } from '../src/lib/catalog/feed'
-import { findUpdates, offersUpdate } from '../src/lib/catalog/updates'
+import { carryOver, findUpdates, offersUpdate } from '../src/lib/catalog/updates'
 import type { BookRecord } from '../src/lib/storage/types'
 
 const book = (overrides: Partial<BookRecord>): BookRecord => ({
@@ -94,4 +94,30 @@ test('findUpdates loads each feed once and keeps the newest of two offers', asyn
   const updates = await findUpdates([book({})], ['one', 'two', 'one'], load)
   expect(loaded).toEqual(['one', 'two'])
   expect(updates.get('book-1')?.href).toBe('new.epub')
+})
+
+test('a replacing update carries consent and place from the old copy', () => {
+  const previous = book({ id: 'old', scriptingConsent: true, fraction: 0.4, position: 'cfi' })
+  expect(carryOver(previous, book({ id: 'new' }), 0.5)).toEqual({
+    position: null,
+    fraction: 0.5,
+    scriptingConsent: true,
+  })
+})
+
+test('consent the new download recorded itself wins; no consent to carry adds none', () => {
+  const previous = book({ id: 'old', scriptingConsent: true })
+  expect(carryOver(previous, book({ id: 'new', scriptingConsent: false }), 0)).toEqual({
+    position: null,
+    fraction: 0,
+  })
+  expect(carryOver(book({ id: 'old' }), book({ id: 'new' }), 0)).toEqual({
+    position: null,
+    fraction: 0,
+  })
+})
+
+test('a byte-identical download (same id) carries nothing', () => {
+  const same = book({ id: 'same', scriptingConsent: true })
+  expect(carryOver(same, same, 0.3)).toEqual({})
 })
