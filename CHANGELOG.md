@@ -9,6 +9,7 @@ Notable changes to READ.html, described from the reader's point of view. Impleme
 - A catalog can update its books automatically: the book you have open switches to the new version as soon as it is published.
 - Coming back to READ.html checks your catalogs for newer versions, even with a book open.
 - Downloads and updates from a catalog show how far they have got, and an updating book says so while it downloads.
+- The library and catalog bar stays at the top while you scroll.
 
 ### Fixed
 

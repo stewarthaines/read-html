@@ -2,6 +2,14 @@
 
 Living acceptance criteria, extracted from and subordinate to `docs/BOOTSTRAP.md` (the founding spec). Every feature lands as: (1) acceptance criteria here, (2) a failing e2e or unit test, (3) implementation to green.
 
+## The library bar stays put (post-0.13)
+
+A long collection or catalog scrolled the library's bar (back, Sources, title, Settings) off the screen.
+
+Accepted when (e2e: `e2e/library.spec.ts`):
+
+- In the library and in a catalog, the bar stays at the top of the window while the content scrolls under it. The page itself scrolls, as before.
+
 ## Download progress everywhere (post-0.13)
 
 A book downloading from a catalog, or updating, showed only a disabled button reading "Downloading…" or "Updating…", and an automatic update showed nothing until the new version appeared. On a slow connection a large book looked stuck.

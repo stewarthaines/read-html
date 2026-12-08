@@ -199,11 +199,17 @@
     min-height: 100svh;
   }
 
+  /* Stays at the top while the collection or catalog scrolls under it; the
+     page itself still scrolls, so touch momentum and tap-to-top work. */
   .bar {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.25rem 0.5rem;
+    background: var(--app-bg);
     border-block-end: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
   }
 

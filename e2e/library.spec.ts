@@ -66,3 +66,16 @@ test('library with a book has no accessibility violations', async ({ page }) => 
   const scan = await new AxeBuilder({ page }).analyze()
   expect(scan.violations).toEqual([])
 })
+
+test('the library bar stays at the top while the collection scrolls', async ({ page }) => {
+  // A short window, so one book and the picker already overflow it.
+  await page.setViewportSize({ width: 400, height: 260 })
+  await openFixture(page)
+  await page.getByRole('button', { name: 'Library' }).click()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Basic LTR' })).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+  const bar = await page.getByRole('banner').first().boundingBox()
+  expect(bar?.y).toBe(0)
+  await expect(page.getByRole('button', { name: 'Sources' })).toBeInViewport()
+})
