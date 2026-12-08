@@ -150,7 +150,8 @@ test('a ?book= link keeps its URL and offers the book to the editor', async ({ p
   const edit = page.getByRole('dialog', { name: 'Settings' }).getByRole('link', {
     name: 'Edit in SEED.html',
   })
-  const editorHref = `https://readitinabook.com/SEED.html?book=${encodeURIComponent(bookUrl)}`
+  // The editor link carries the URL as typed (queryValue escapes only & # + %).
+  const editorHref = `https://readitinabook.com/SEED.html?book=${bookUrl}`
   await expect(edit).toHaveAttribute('href', editorHref)
 
   // The source URL is stored on the book, so it survives a library round-trip
