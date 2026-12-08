@@ -21,6 +21,8 @@
       /** Present when a catalog offers a newer version of the open book:
        *  replaces it and reopens the book. Rejects with a readable message. */
       onupdate?: () => Promise<void>
+      /** How far a running update has got ('' before the first report). */
+      updating?: string | null
     }
   }
   let { reading }: Props = $props()
@@ -79,7 +81,11 @@
       <section class="update" aria-label={t('Update available')}>
         <p>{t('A newer version of this book is available.')}</p>
         <button type="button" class="action" disabled={updating} onclick={update}
-          >{updating ? t('Updating…') : t('Update')}</button
+          >{updating
+            ? reading.updating
+              ? `${t('Updating…')} ${reading.updating}`
+              : t('Updating…')
+            : t('Update')}</button
         >
         {#if updateError}
           <p role="alert">{updateError}</p>

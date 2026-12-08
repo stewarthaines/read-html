@@ -45,6 +45,9 @@
     ondownload: () => void
     /** Present when a catalog offers a newer version of this book. */
     onupdate?: () => Promise<void>
+    /** How far an update of this book has got: null when none is running,
+     *  '' before the first progress report. */
+    updating?: string | null
     onclose: () => void
   }
   let {
@@ -61,6 +64,7 @@
     onconsent,
     ondownload,
     onupdate = undefined,
+    updating = null,
     onclose,
   }: Props = $props()
 
@@ -409,6 +413,11 @@
       {#if error}
         <p role="alert">{error}</p>
       {/if}
+      {#if updating !== null}
+        <p role="status" class="update-note">
+          {updating ? `${t('Updating the book…')} ${updating}` : t('Updating the book…')}
+        </p>
+      {/if}
       {#if placeMissing}
         <p role="status" class="place-note">
           {t('The place this link points to was not found in this book.')}
@@ -438,6 +447,7 @@
     sourceUrl,
     ondownload,
     onupdate,
+    updating,
   }}
 />
 
@@ -559,11 +569,25 @@
   }
 
   main {
+    position: relative;
     flex: 1;
     min-inline-size: 0;
     min-block-size: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  /* Over the page rather than above it, so the old copy does not reflow
+     while the new one downloads. */
+  .update-note {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 0.25rem 1rem;
+    background: Canvas;
+    border-block-end: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
   }
 
   /* Positioned: the page edges sit over the book (see PageEdges). */

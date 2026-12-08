@@ -6,7 +6,7 @@
   import { findUpdates, type CatalogUpdate } from './lib/catalog/updates'
   import { downloadFileName, saveBlob } from './lib/library/download'
   import { locale, t } from './lib/i18n/index.svelte'
-  import type { FetchProgress } from './lib/catalog/fetch-progress'
+  import { formatProgress, type FetchProgress } from './lib/catalog/fetch-progress'
   import { settings } from './lib/settings/index.svelte'
   import { applyAppTheme } from './lib/theme/app'
   import Library, { type BrowsedCatalog } from './lib/library/Library.svelte'
@@ -209,16 +209,8 @@
     else setAddress({}, null)
   }
 
-  function describeProgress({ loaded, total }: FetchProgress): string {
-    const amount =
-      total === null
-        ? new Intl.NumberFormat(locale(), {
-            style: 'unit',
-            unit: 'megabyte',
-            maximumFractionDigits: 1,
-          }).format(loaded / 1_000_000)
-        : new Intl.NumberFormat(locale(), { style: 'percent' }).format(loaded / total)
-    return `${t('Downloading the book…')} ${amount}`
+  function describeProgress(step: FetchProgress): string {
+    return `${t('Downloading the book…')} ${formatProgress(step, locale())}`
   }
 
   async function refresh(): Promise<void> {
@@ -377,7 +369,19 @@
   // CFI may not survive the edits, so the new copy opens at the same
   // fraction of the book instead. Consent given to the old copy carries over
   // (same publication) unless the new download recorded its own.
+  // How far the open book's update has got: null when none is running, ''
+  // until the first chunk arrives. The reader shows it as a status line.
+  let updateProgress = $state<string | null>(null)
   async function handleBookUpdate(): Promise<void> {
+    updateProgress = ''
+    try {
+      await takeUpdate()
+    } finally {
+      updateProgress = null
+    }
+  }
+
+  async function takeUpdate(): Promise<void> {
     if (!current) return
     const offer = updates.get(current.id)
     const previous = await getBook(current.id)
@@ -387,7 +391,9 @@
     const trusted = savedCatalogs().some(
       (catalog) => catalog.url === offer.feedUrl && catalog.trustBooks,
     )
-    const downloaded = await downloadBook(await storage, offer.href, trusted)
+    const downloaded = await downloadBook(await storage, offer.href, trusted, (step) => {
+      updateProgress = formatProgress(step, locale())
+    })
     const replaced = downloaded.id !== previous.id
     const patch: Partial<BookRecord> = {
       catalogVersion: offer.version,
@@ -538,6 +544,7 @@
       onconsent={handleConsent}
       ondownload={handleReaderDownload}
       onupdate={updates.has(current.id) && !current.embedded ? handleBookUpdate : undefined}
+      updating={updateProgress}
       onclose={handleClose}
     />
   {/key}

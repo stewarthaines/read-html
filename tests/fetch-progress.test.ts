@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest'
-import { readWithProgress, type FetchProgress } from '../src/lib/catalog/fetch-progress'
+import {
+  formatProgress,
+  readWithProgress,
+  type FetchProgress,
+} from '../src/lib/catalog/fetch-progress'
 
 function streamed(chunks: number[][], headers: Record<string, string> = {}): Response {
   const body = new ReadableStream<Uint8Array>({
@@ -55,4 +59,9 @@ test('keeps the response media type on the blob', async () => {
     () => {},
   )
   expect(blob.type).toBe('application/epub+zip')
+})
+
+test('formats progress as a percentage of a known size, else the amount so far', () => {
+  expect(formatProgress({ loaded: 420, total: 1000 }, 'en')).toBe('42%')
+  expect(formatProgress({ loaded: 3_140_000, total: null }, 'en')).toBe('3.1 MB')
 })

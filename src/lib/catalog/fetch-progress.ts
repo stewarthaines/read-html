@@ -29,3 +29,15 @@ export async function readWithProgress(
   }
   return new Blob(chunks as BlobPart[], { type })
 }
+
+/** How far a download has got, for a status line or a button: a percentage
+ *  of a known size, otherwise the megabytes read so far. */
+export function formatProgress({ loaded, total }: FetchProgress, locale: string): string {
+  return total === null
+    ? new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit: 'megabyte',
+        maximumFractionDigits: 1,
+      }).format(loaded / 1_000_000)
+    : new Intl.NumberFormat(locale, { style: 'percent' }).format(loaded / total)
+}

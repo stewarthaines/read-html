@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import { t } from '../i18n/index.svelte'
+  import { locale, t } from '../i18n/index.svelte'
   import type { BookRecord, BookStorage } from '../storage/types'
   import { updateBook } from '../storage/metadata'
   import { downloadBook } from './download'
+  import { formatProgress } from './fetch-progress'
   import { fetchCatalog, type CatalogFeed } from './feed'
   import { saveCatalog, savedCatalogs } from './saved.svelte'
   import { offersUpdate } from './updates'
@@ -33,6 +34,8 @@
   let loading = $state(false)
   let error = $state('')
   let busyHref = $state('')
+  // How far the busy entry's download has got ('' until the first chunk).
+  let busyProgress = $state('')
   // Download an entry's book and remember the feed it was listed in and the
   // catalog version it answered: the library checks that feed for updates,
   // and the entry stops offering the version once taken.
@@ -41,7 +44,9 @@
     version: string | null,
     feedUrl: string,
   ): Promise<BookRecord> {
-    const record = await downloadBook(await storage, href, trusted)
+    const record = await downloadBook(await storage, href, trusted, (step) => {
+      busyProgress = formatProgress(step, locale())
+    })
     const patch: Partial<BookRecord> = {}
     if (version && record.catalogVersion !== version) patch.catalogVersion = version
     if (record.catalogUrl !== feedUrl) patch.catalogUrl = feedUrl
@@ -95,6 +100,7 @@
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
       busyHref = ''
+      busyProgress = ''
     }
   }
 
@@ -114,6 +120,7 @@
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
       busyHref = ''
+      busyProgress = ''
     }
   }
 
@@ -129,11 +136,16 @@
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
       busyHref = ''
+      busyProgress = ''
     }
   }
 
   function heldBook(identifier: string | null, href: string): BookRecord | undefined {
     return (identifier ? libraryByIdentifier.get(identifier) : undefined) ?? acquired.get(href)
+  }
+
+  function busyLabel(label: string): string {
+    return busyProgress ? `${label} ${busyProgress}` : label
   }
 
   // The feed on screen, which an entry's book is recorded as listed in.
@@ -174,14 +186,14 @@
             <button onclick={() => onopen(held)}>{t('Open')}</button>
           {:else if entry.kind === 'teaser'}
             <button disabled={busyHref === entry.href} onclick={() => resolve(entry.href)}>
-              {busyHref === entry.href ? t('Downloading…') : t('Download')}
+              {busyHref === entry.href ? busyLabel(t('Downloading…')) : t('Download')}
             </button>
           {:else if held && offersUpdate(entry.version, held)}
             <button
               disabled={busyHref === entry.href}
               onclick={() => update(held, entry.href, entry.version)}
             >
-              {busyHref === entry.href ? t('Updating…') : t('Update available')}
+              {busyHref === entry.href ? busyLabel(t('Updating…')) : t('Update available')}
             </button>
           {:else if held}
             <button onclick={() => onopen(held)}>{t('Open')}</button>
@@ -190,7 +202,7 @@
               disabled={busyHref === entry.href}
               onclick={() => download(entry.href, entry.version)}
             >
-              {busyHref === entry.href ? t('Downloading…') : t('Download')}
+              {busyHref === entry.href ? busyLabel(t('Downloading…')) : t('Download')}
             </button>
           {/if}
         </li>

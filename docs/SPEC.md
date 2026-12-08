@@ -2,6 +2,16 @@
 
 Living acceptance criteria, extracted from and subordinate to `docs/BOOTSTRAP.md` (the founding spec). Every feature lands as: (1) acceptance criteria here, (2) a failing e2e or unit test, (3) implementation to green.
 
+## Download progress everywhere (post-0.13)
+
+A book downloading from a catalog, or updating, showed only a disabled button reading "Downloading…" or "Updating…", and an automatic update showed nothing until the new version appeared. On a slow connection a large book looked stuck.
+
+Accepted when (e2e: `e2e/catalog.spec.ts`; unit: `tests/fetch-progress.test.ts`):
+
+- A catalog entry's Download and Update buttons show how far the download has got while it runs: a percentage when the server says how large the book is, otherwise the amount downloaded so far.
+- While the open book is updating, by its Update button or automatically, the reader shows a status line "Updating the book…" with the same progress, and the settings dialog's Update button shows it too. The line goes when the new version opens or the update fails.
+- `?book=` links keep their progress line as before, in the same format.
+
 ## Books that follow a catalog's builds (post-0.13)
 
 An author testing a book on a device sends a new build to their catalog from the editor, picks up the phone, and wants the new build in front of them. Going back to the library to trigger the update check, opening the book, and pressing Update in its settings is three steps every round. A reader of someone else's book still wants to be asked first.

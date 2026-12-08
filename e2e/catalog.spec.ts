@@ -505,3 +505,26 @@ test('coming back to the page checks for updates, and the open book takes one au
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(section.getByRole('heading', { name: 'Version Two' })).toBeVisible()
 })
+
+test('an updating book shows a status line until the new version opens', async ({ page }) => {
+  // Hold the new version's download back long enough to see the line.
+  await page.route('**/versioned-v2.epub', async (route) => {
+    const response = await route.fetch()
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.fulfill({ response })
+  })
+  await page.goto('/')
+  await page.setInputFiles('input[type=file]', 'fixtures/build/versioned-v1.epub')
+  const section = page.frameLocator('iframe')
+  await expect(section.getByRole('heading', { name: 'Version One' })).toBeVisible()
+  await page.getByRole('button', { name: 'Library' }).click()
+  await loadRichCatalog(page)
+  await followRichCatalog(page)
+  await page.getByRole('button', { name: 'Library' }).click()
+
+  await page.getByRole('button', { name: /^Versioned Book/ }).click()
+  const note = page.getByRole('status').filter({ hasText: 'Updating the book…' })
+  await expect(note).toBeVisible()
+  await expect(section.getByRole('heading', { name: 'Version Two' })).toBeVisible()
+  await expect(note).toHaveCount(0)
+})
