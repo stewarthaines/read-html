@@ -2,6 +2,22 @@
 
 Living acceptance criteria, extracted from and subordinate to `docs/BOOTSTRAP.md` (the founding spec). Every feature lands as: (1) acceptance criteria here, (2) a failing e2e or unit test, (3) implementation to green.
 
+## Swiping fixed-layout pages (post-0.14)
+
+On an iPad or a phone a reflowable book turns its page with a swipe, but a fixed-layout book did not: the only way on was the toolbar's small Previous and Next buttons. A picture book, comic or photo album should swipe like any other book. A fixed-layout page can also be the book's own interactive surface (a canvas to draw on, an instrument, a 3D model to turn), where a horizontal drag is the book's gesture, and the book keeps it, as it does in Apple Books and Lis-a.
+
+Accepted when (e2e: `e2e/fxl-swipe.spec.ts`):
+
+- In a fixed-layout book, a swipe on the page turns it: a swipe towards the left goes right and a swipe towards the right goes left, the same physical mapping as the arrow keys (§3.3), so a right-to-left book and a two-page spread turn the right way. The page turns once the finger lifts, with the same transition as the toolbar's Previous and Next; it does not follow the finger.
+- A swipe is one finger, mostly horizontal, over a minimum distance, lifted within a short time. A second finger at any point (a pinch) cancels it; a vertical or short drag does nothing.
+- A gesture the book claims is the book's: the reader does not turn the page on it. The book claims it by cancelling (`preventDefault`) the gesture's `touchstart` or `touchmove`, however late the book's script started listening. Apart from the native controls below, nothing else claims it, as in Apple Books: not cancelling a pointer event or a `touchend` (a drawing library cancels every `pointerup` on the page), and not a restrictive `touch-action` (a page sets `touch-action: none` to stop zoom and scrolling inside itself, and still turns on a swipe). With scripts off nothing in the book can cancel an event.
+- A gesture that starts on something the browser drags itself is the book's too: a native control (a slider, a text field, a media player's controls, an editable area) or anything inside an area that scrolls sideways.
+- While the browser itself is zoomed in on the reader, a swipe moves the zoomed view as the browser does and never turns the page.
+- There are no tap regions for turning the page on a touch screen: a tap on a fixed-layout page belongs to the book (and to the picture viewer). The toolbar's Previous and Next, and the keys, still page.
+- Swiping is a touch convenience beside the toolbar and keys, which remain the keyboard and screen-reader route; nothing changes for assistive technology.
+- Reflowable books keep the engine's own swiping, unchanged.
+- Out of scope: the page following the finger while dragging, and edge taps on touch screens; either can be reconsidered once this has been used on devices.
+
 ## The library bar stays put (post-0.13)
 
 A long collection or catalog scrolled the library's bar (back, Sources, title, Settings) off the screen.
@@ -40,7 +56,7 @@ Accepted when (e2e: `e2e/page-edges.spec.ts`, `e2e/scripts.spec.ts`):
 
 - Where the pointer can hover and is precise (`(hover: hover) and (pointer: fine)`), the blank band either side of the book turns the page when clicked: the left band goes left and the right band goes right, the same physical mapping as the arrow keys (§3.3). At rest the bands show nothing; under the pointer a band is tinted, shows a chevron, and the cursor becomes a pointer.
 - A band covers only space the book leaves blank, so a click on the book's content never turns the page. For a paginated book the band runs from the edge of the reading area to where the text column starts (the paginator's outer margin and the section's own side padding); for a fixed-layout book it is the letterbox beside the page or spread. Bands are measured again on every page turn and resize.
-- A band narrower than 2rem is not shown (a fixed-layout page that fills the window's width, a very narrow window); the toolbar buttons and keys still page. No bands in scrolled flow, or on touch-only screens.
+- A band narrower than 2rem is not shown (a fixed-layout page that fills the window's width, a very narrow window); the toolbar buttons and keys still page. No bands in scrolled flow, or on touch-only screens, where a fixed-layout book turns its page with a swipe instead (see "Swiping fixed-layout pages").
 - The bands are a mouse convenience that duplicates the toolbar's Previous and Next buttons, which remain the keyboard and screen-reader route: the bands are hidden from assistive technology and out of the tab order, and clicking one leaves focus where it was.
 - A key the book's own script handles (cancels with `preventDefault`) is the book's: the reader does not page on it, however late the book's script started listening. Keys the book leaves alone page as before. With scripts off nothing in the book can cancel a key.
 

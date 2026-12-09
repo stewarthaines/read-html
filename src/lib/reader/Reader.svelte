@@ -5,6 +5,7 @@
   import SettingsDialog from '../settings/SettingsDialog.svelte'
   import PictureViewer from './PictureViewer.svelte'
   import PageEdges from './PageEdges.svelte'
+  import { attachSwipe, type SwipeDirection } from './swipe'
   import { settings, type Spread } from '../settings/index.svelte'
   import { bookContentCss } from '../theme/book'
   import { decideScripting } from '../scripting/consent'
@@ -195,8 +196,11 @@
   // document, however late its script added them) and see their
   // preventDefault. The iframe also needs an accessible name, which foliate
   // does not set.
-  function handleSectionLoad(doc: Document): void {
+  function handleSectionLoad(doc: Document, fixedLayout: boolean): void {
     doc.defaultView?.addEventListener('keydown', handleKeydown)
+    // Foliate swipes reflowable sections itself; a fixed-layout page is
+    // swiped here (docs/SPEC.md, "Swiping fixed-layout pages").
+    if (fixedLayout) attachSwipe(doc, handleSwipe, browserIsZoomed)
     // On the section's window, so it runs after the book's own click
     // listeners (on its elements and document) and sees their preventDefault.
     doc.defaultView?.addEventListener('click', handlePictureClick)
@@ -236,6 +240,31 @@
     }
   }
   const XLINK = 'http://www.w3.org/1999/xlink'
+
+  // The finger's physical direction: moving left reveals what is to the
+  // right, and goLeft/goRight map that to reading order (§3.3).
+  // One turn at a time: foliate's fixed-layout renderer does not guard
+  // against a turn starting while the last is still loading, and a quick
+  // double flick would garble the spread. A turn whose page was torn down
+  // never settles, so the guard lifts after a while regardless.
+  let swipeTurning = false
+  const SWIPE_TURN_LIMIT = 1500
+
+  function handleSwipe(direction: SwipeDirection): void {
+    if (swipeTurning || !view) return
+    if (tocDialog?.open || consentDialog?.open || settingsDialog?.isOpen()) return
+    if (pictureViewer?.isOpen()) return
+    swipeTurning = true
+    const turn = direction === 'left' ? view.goRight() : view.goLeft()
+    const limit = new Promise((resolve) => setTimeout(resolve, SWIPE_TURN_LIMIT))
+    void Promise.race([turn, limit]).finally(() => (swipeTurning = false))
+  }
+
+  // A pinch on the reader zooms the browser's view of it; a swipe then moves
+  // that view rather than turning the page.
+  function browserIsZoomed(): boolean {
+    return (window.visualViewport?.scale ?? 1) > 1.01
+  }
 
   function handleConsentAnswer(granted: boolean): void {
     consentDialog.close()
@@ -604,6 +633,12 @@
     min-block-size: 0;
     display: flex;
     flex-direction: column;
+  }
+
+  /* While a book is open, a drag on the page never starts the browser's pull
+     to refresh, which would reload the reader in the middle of a swipe. */
+  :global(html:has(.reader)) {
+    overscroll-behavior-y: none;
   }
 
   .view :global(foliate-view) {

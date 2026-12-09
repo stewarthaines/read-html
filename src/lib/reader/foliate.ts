@@ -79,6 +79,9 @@ export interface FoliateViewElement extends HTMLElement {
   book: FoliateBook
   lastLocation?: Relocation
   history: ViewHistory
+  /** True for a `pre-paginated` book, rendered by foliate's fixed-layout
+   *  renderer; set by open(). */
+  isFixedLayout?: boolean
   /** The paginator (or fixed-layout) element; supports the `flow` attribute
    *  and per-section user-style injection. */
   // render() re-runs the paginator's layout. Attributes that resize the
@@ -225,7 +228,8 @@ export interface OpenBookOptions {
    * a worker controls the page. Omit and nothing is served.
    */
   bookId?: string
-  onSectionLoad: (doc: Document) => void
+  /** `fixedLayout`: the section is a page of a fixed-layout book. */
+  onSectionLoad: (doc: Document, fixedLayout: boolean) => void
   onRelocate: (location: Relocation) => void
 }
 
@@ -251,7 +255,10 @@ export async function openBook(options: OpenBookOptions): Promise<FoliateViewEle
     close()
   }
   view.addEventListener('load', (event) => {
-    options.onSectionLoad((event as CustomEvent<SectionLoadDetail>).detail.doc)
+    options.onSectionLoad(
+      (event as CustomEvent<SectionLoadDetail>).detail.doc,
+      view.isFixedLayout === true,
+    )
   })
   view.addEventListener('relocate', (event) => {
     const { cfi, fraction, tocItem, section } = (event as CustomEvent<Relocation>).detail

@@ -2,6 +2,16 @@
 
 Notable changes to READ.html, described from the reader's point of view. Implementation detail lives in the git history. This project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Fixed-layout books turn the page with a swipe on a touch screen, while pages that draw or drag keep those gestures for themselves.
+
+### Fixed
+
+- Swiping near the top of a page no longer sets off the browser's pull to refresh.
+
 ## [0.14.0] — 2026-12-08
 
 ### Added

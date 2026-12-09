@@ -883,6 +883,141 @@ function fixedLayout() {
   }
 }
 
+// --- Swiping fixed-layout pages (docs/SPEC.md) ---
+
+// Page Two's book claims touches one way: an area whose touchmove its script
+// cancels, added only after a delay so the reader's listeners are already in
+// place. The rest claims nothing, as in Apple Books: a pad styled
+// touch-action: none (with a label inside it), and pointer events cancelled
+// as a drawing library does (on one area's pointermove, and on every
+// pointerup on the page).
+const SWIPE_JS = `setTimeout(function () {
+  document.getElementById('drawn').addEventListener('touchmove', function (event) {
+    event.preventDefault()
+  }, { passive: false })
+  document.getElementById('pointer-drawn').addEventListener('pointermove', function (event) {
+    event.preventDefault()
+  })
+  document.addEventListener('pointerup', function (event) {
+    event.preventDefault()
+  })
+  document.body.setAttribute('data-book-listening', 'true')
+}, 300)
+`
+
+/**
+ * @param {{ identifier: string, title: string, rtl?: boolean, scripted?: boolean }} options
+ */
+function swipeOpf({ identifier, title, rtl = false, scripted = false }) {
+  const properties = scripted ? ' properties="scripted"' : ''
+  const script = scripted
+    ? '\n    <item id="swipe" href="swipe.js" media-type="application/javascript"/>'
+    : ''
+  return `<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id" prefix="rendition: http://www.idpf.org/vocab/rendition/#">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="pub-id">${identifier}</dc:identifier>
+    <dc:title>${title}</dc:title>
+    <dc:creator>Fixture Author</dc:creator>
+    <dc:language>${rtl ? 'ar' : 'en'}</dc:language>
+    <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
+    <meta property="rendition:layout">pre-paginated</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="page1" href="page1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="page2" href="page2.xhtml" media-type="application/xhtml+xml"${properties}/>
+    <item id="page3" href="page3.xhtml" media-type="application/xhtml+xml"/>${script}
+  </manifest>
+  <spine${rtl ? ' page-progression-direction="rtl"' : ''}>
+    <itemref idref="page1"/>
+    <itemref idref="page2"${properties}/>
+    <itemref idref="page3"/>
+  </spine>
+</package>
+`
+}
+
+const CLAIMED_AREAS = `
+    <div id="pad" style="position: absolute; top: 200px; left: 40px; width: 320px; height: 100px; touch-action: none;"><span id="pad-label">Drawing pad</span></div>
+    <div id="drawn" style="position: absolute; top: 320px; left: 40px; width: 320px; height: 100px;">Drawn by touch</div>
+    <div id="pointer-drawn" style="position: absolute; top: 440px; left: 40px; width: 320px; height: 100px;">Drawn by pointer</div>`
+
+// Page Three's controls the browser drags itself: a slider, a text field,
+// and a strip that scrolls sideways.
+const NATIVE_AREAS = `
+    <input id="slider" type="range" style="position: absolute; top: 200px; left: 40px; width: 320px;"/>
+    <input id="field" type="text" value="Some text to drag across" style="position: absolute; top: 260px; left: 40px; width: 320px;"/>
+    <div id="strip" style="position: absolute; top: 320px; left: 40px; width: 320px; height: 80px; overflow-x: auto; white-space: nowrap;"><span id="strip-item" style="display: inline-block; width: 900px;">A strip wider than the page</span></div>`
+
+/** @returns {Book} */
+function fxlSwipe() {
+  const title = 'Swipe Book'
+  const page2 = fxlPage('Page Two', 'A page with areas of its own.')
+    .replace('</title>', '</title>\n    <script src="swipe.js"></script>')
+    .replace('</body>', `${CLAIMED_AREAS}\n  </body>`)
+  return {
+    filename: 'fxl-swipe.epub',
+    entries: [
+      // The mimetype entry must come first, exactly this content, no newline.
+      { name: 'mimetype', data: 'application/epub+zip' },
+      { name: 'META-INF/container.xml', data: CONTAINER_XML },
+      {
+        name: 'OEBPS/package.opf',
+        data: swipeOpf({
+          identifier: 'urn:uuid:00000000-0000-0000-0000-000000000017',
+          title,
+          scripted: true,
+        }),
+      },
+      {
+        name: 'OEBPS/nav.xhtml',
+        data: navXhtml(title, [{ label: 'Page One', href: 'page1.xhtml' }]),
+      },
+      { name: 'OEBPS/page1.xhtml', data: fxlPage('Page One', 'A plain page.') },
+      { name: 'OEBPS/page2.xhtml', data: page2 },
+      {
+        name: 'OEBPS/page3.xhtml',
+        data: fxlPage('Page Three', 'A page with controls.').replace(
+          '</body>',
+          `${NATIVE_AREAS}\n  </body>`,
+        ),
+      },
+      { name: 'OEBPS/swipe.js', data: SWIPE_JS },
+    ],
+  }
+}
+
+/** @returns {Book} */
+function fxlSwipeRtl() {
+  const title = 'Swipe Book RTL'
+  return {
+    filename: 'fxl-swipe-rtl.epub',
+    entries: [
+      // The mimetype entry must come first, exactly this content, no newline.
+      { name: 'mimetype', data: 'application/epub+zip' },
+      { name: 'META-INF/container.xml', data: CONTAINER_XML },
+      {
+        name: 'OEBPS/package.opf',
+        data: swipeOpf({
+          identifier: 'urn:uuid:00000000-0000-0000-0000-000000000018',
+          title,
+          rtl: true,
+        }),
+      },
+      {
+        name: 'OEBPS/nav.xhtml',
+        data: navXhtml(title, [{ label: 'Page One', href: 'page1.xhtml' }], {
+          htmlAttrs: ' dir="rtl"',
+        }),
+      },
+      { name: 'OEBPS/page1.xhtml', data: fxlPage('Page One', 'A plain page.') },
+      { name: 'OEBPS/page2.xhtml', data: fxlPage('Page Two', 'A plain page.') },
+      { name: 'OEBPS/page3.xhtml', data: fxlPage('Page Three', 'A plain page.') },
+    ],
+  }
+}
+
 // No dc:title, no dc:creator, no cover: the reader's fallbacks are the point.
 const NO_METADATA_OPF = `<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="pub-id">
@@ -1119,6 +1254,8 @@ const outputs = [
   versionedV1,
   versionedV2,
   fixedLayout,
+  fxlSwipe,
+  fxlSwipeRtl,
   noMetadata,
   longToc,
   notesBook,
