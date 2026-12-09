@@ -34,7 +34,7 @@ Books can declare scripted content (`properties="scripted"`). Scripts are **stri
 npm install          # also generates test fixtures (fixtures/build/)
 npm run dev          # owner-run dev server
 npm run validate     # typecheck + lint + format + dead-code + unit tests + vendor-check
-npm run test:e2e     # Playwright (Chromium primary, WebKit first-class, Firefox best-effort)
+npm run test:e2e     # Playwright (Chromium primary, Firefox best-effort; WebKit is checked on device)
 npm run build        # hosted app -> dist/
 npm run build:single # self-contained READ.html -> dist-single/ (1.5 MB budget, CI-gated)
 npm run smoke        # boots both built artifacts headlessly

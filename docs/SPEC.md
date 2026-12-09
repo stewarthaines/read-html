@@ -16,7 +16,7 @@ Accepted when (e2e: `e2e/fxl-swipe.spec.ts`):
 - There are no tap regions for turning the page on a touch screen: a tap on a fixed-layout page belongs to the book (and to the picture viewer). The toolbar's Previous and Next, and the keys, still page.
 - Swiping is a touch convenience beside the toolbar and keys, which remain the keyboard and screen-reader route; nothing changes for assistive technology.
 - Reflowable books keep the engine's own swiping, unchanged.
-- Out of scope: the page following the finger while dragging, and edge taps on touch screens; either can be reconsidered once this has been used on devices.
+- Out of scope: the page following the finger while dragging, edge taps on touch screens, and swipes that start in the letterbox beside the page (decided 2026-12-09 after device use: a swipe belongs to the page).
 
 ## The library bar stays put (post-0.13)
 

@@ -11,6 +11,7 @@
 - A release is one `chore: version X.Y.Z — …` commit (package.json, lockfile, changelog, and the `metrics.jsonl` line that `npm run metrics` appends after the version bump — read its printed changes for anything that slipped), tagged on that commit with `git tag -a vX.Y.Z -m "READ.html X.Y.Z"`; push the tag with the commit.
 - Changelog entries describe **what the user experiences**, one short line per change. Mechanisms and implementation detail belong in commit messages.
 - Markdown documents use one line per paragraph — no hard-wrapping.
+- **WebKit e2e is not part of done** (owner decision, 2026-12-09): there has been no automated WebKit run for a while (Playwright ships no WebKit for this macOS 13 machine, and CI does not run), so do not run `npm run test:e2e:webkit` or report its absence as a gap. Done means `npm run validate` plus the Chromium and Firefox suites; WebKit behaviour is checked by the owner on device (iPad Safari and Chrome).
 
 ## Delegation and model tiering
 
