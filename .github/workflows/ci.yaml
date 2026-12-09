@@ -1,8 +1,9 @@
 name: CI
 
+# Disabled 2026-12-09 (owner decision): failing and low value for now. Runs
+# only when started by hand; restore push and pull_request to re-enable.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   ci:

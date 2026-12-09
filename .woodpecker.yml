@@ -3,8 +3,10 @@
 # WebKit block the pipeline.
 # The image tag must match the @playwright/test version in package.json —
 # scripts/update-snapshots.sh derives it the same way for baseline parity.
+# Disabled 2026-12-09 (owner decision): failing and low value for now. Runs
+# only when started by hand; restore [push, pull_request] to re-enable.
 when:
-  - event: [push, pull_request]
+  - event: manual
 
 steps:
   - name: validate
