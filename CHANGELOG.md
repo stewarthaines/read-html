@@ -11,6 +11,7 @@ Notable changes to READ.html, described from the reader's point of view. Impleme
 ### Fixed
 
 - Swiping near the top of a page no longer sets off the browser's pull to refresh.
+- On a touch screen, the contents list no longer leaves a chapter you touched looking half-highlighted.
 
 ## [0.14.0] — 2026-12-08
 

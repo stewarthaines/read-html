@@ -765,8 +765,12 @@
     font: inherit;
   }
 
-  .toc nav button:hover {
-    background: color-mix(in srgb, CanvasText 6%, Canvas);
+  /* Only where the pointer really hovers: a touch screen leaves :hover on the
+     last thing touched, which then looks half-current. */
+  @media (hover: hover) {
+    .toc nav button:hover {
+      background: color-mix(in srgb, CanvasText 6%, Canvas);
+    }
   }
 
   /* The chapter being read: tinted and bolder, so it reads without colour. */
