@@ -2,6 +2,17 @@
 
 Living acceptance criteria, extracted from and subordinate to `docs/BOOTSTRAP.md` (the founding spec). Every feature lands as: (1) acceptance criteria here, (2) a failing e2e or unit test, (3) implementation to green.
 
+## Share a book's link (post-0.14)
+
+Installed as a home-screen app, the reader has no address bar, so the `?book=` link of an open book could not be copied to send to someone.
+
+Accepted when (e2e: `e2e/share.spec.ts`; unit: `tests/share.test.ts`):
+
+- While a book opened from a URL (`?book=`, a catalog, or one stored with its source URL) is showing, the settings dialog offers Share link beside Download. A book with no source URL (opened from disk, an embedded payload) offers none.
+- The link is this reader's own address with the book's `?book=` and nothing else: no reading place, no other query, no fragment. It opens the book at its start. The book URL is carried as typed, escaped as the address bar's (`queryValue`).
+- Where the browser has a share sheet (`navigator.share`), Share link opens it with the link. Elsewhere it copies the link to the clipboard and says so. Dismissing the share sheet is not an error and says nothing; a copy that fails says the link could not be copied.
+- Accessibility: the button has an accessible name (Share link) and the result is announced; the settings dialog's axe check still passes.
+
 ## Swiping fixed-layout pages (post-0.14)
 
 On an iPad or a phone a reflowable book turns its page with a swipe, but a fixed-layout book did not: the only way on was the toolbar's small Previous and Next buttons. A picture book, comic or photo album should swipe like any other book. A fixed-layout page can also be the book's own interactive surface (a canvas to draw on, an instrument, a 3D model to turn), where a horizontal drag is the book's gesture, and the book keeps it, as it does in Apple Books and Lis-a.

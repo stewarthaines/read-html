@@ -5,6 +5,7 @@
   import type { BookRecord } from '../storage/types'
   import { backdropClose } from '../ui/backdrop.svelte'
   import { editorUrl } from '../editor'
+  import { shareBook, shareUrl } from '../share'
   import { FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_STEP, settings } from './index.svelte'
 
   interface Props {
@@ -41,6 +42,7 @@
   let trusted = $state<BookRecord[]>([])
 
   export function open(): void {
+    shareStatus = ''
     dialog.showModal()
     if (!reading) void refreshTrusted()
   }
@@ -66,6 +68,20 @@
       updateError = cause instanceof Error ? cause.message : String(cause)
     } finally {
       updating = false
+    }
+  }
+
+  // Said after Share link: only a copy is reported, since the share sheet
+  // speaks for itself and dismissing it is not an error.
+  let shareStatus = $state('')
+
+  async function share(sourceUrl: string): Promise<void> {
+    shareStatus = ''
+    try {
+      const result = await shareBook(shareUrl(sourceUrl))
+      if (result === 'copied') shareStatus = t('Link copied.')
+    } catch {
+      shareStatus = t('The link could not be copied.')
     }
   }
 
@@ -188,9 +204,17 @@
          and open-in-new-tab; only its appearance is a button. -->
     {#if reading}
       <div class="actions">
+        <!-- Kept rendered, empty, so the announcement is heard when it fills. -->
+        <span class="share-status" role="status">{shareStatus}</span>
         {#if reading.sourceUrl}
           <a class="action" href={editorUrl(reading.sourceUrl)} target="_blank" rel="noopener"
             >{t('Edit in SEED.html')}</a
+          >
+        {/if}
+        {#if reading.sourceUrl}
+          {@const sourceUrl = reading.sourceUrl}
+          <button type="button" class="action" onclick={() => share(sourceUrl)}
+            >{t('Share link')}</button
           >
         {/if}
         <button type="button" class="action" onclick={reading.ondownload}>{t('Download')}</button>
@@ -295,6 +319,7 @@
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: end;
     gap: 0.5rem;
   }
@@ -311,6 +336,10 @@
   button.action {
     font: inherit;
     align-self: auto;
+  }
+
+  .share-status {
+    align-self: center;
   }
 
   /* The update offer leads the dialog, set apart like the badge that led here. */
