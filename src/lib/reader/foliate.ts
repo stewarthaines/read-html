@@ -312,6 +312,29 @@ export interface BlankBands {
 }
 
 /**
+ * Makes the scrolled flow's scroller take touch scrolling again. On iPhone
+ * Safari (seen on iOS 16.7) the book stops scrolling after the contents
+ * drawer, a modal dialog, is closed by a tap on its backdrop, until the
+ * section is rendered again; switching the scroller's overflow off and back
+ * on is meant to make WebKit set its scrolling up afresh. Does nothing in
+ * paginated flow or for fixed layout.
+ */
+export function reviveScroller(view: FoliateViewElement): void {
+  const renderer = view.renderer
+  if (renderer.localName !== 'foliate-paginator') return
+  if (renderer.getAttribute('flow') !== 'scrolled') return
+  const scroller = renderer.shadowRoot?.getElementById('container')
+  if (!scroller) return
+  const top = scroller.scrollTop
+  scroller.style.overflow = 'hidden'
+  void scroller.offsetHeight
+  requestAnimationFrame(() => {
+    scroller.style.overflow = ''
+    scroller.scrollTop = top
+  })
+}
+
+/**
  * The blank band either side of what the book shows. A paginated book's runs
  * from the renderer's edge to the text column: the paginator's outer margin
  * (outside the scroller) plus the section's own side padding (inside it). A

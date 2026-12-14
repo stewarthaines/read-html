@@ -16,6 +16,7 @@
     goToPlace,
     languageMapText,
     openBook,
+    reviveScroller,
     type FoliateViewElement,
     type TocItem,
   } from './foliate'
@@ -141,6 +142,18 @@
   // Toolbar paging is logical (§3.3: "next" advances in reading order); only
   // the arrow glyphs are physical, following the book's progression direction.
   const bookIsRtl = $derived(view?.book.dir === 'rtl')
+
+  // Closing any modal dialog over the book (contents, settings, consent),
+  // by any means, revives the scrolled flow's scroller: a backdrop tap left
+  // it unscrollable on iPhone Safari (reviveScroller). A dialog's close
+  // event does not bubble, so it is caught on the way down.
+  $effect(() => {
+    const onClose = (event: Event) => {
+      if (view && event.target instanceof HTMLDialogElement) reviveScroller(view)
+    }
+    document.addEventListener('close', onClose, true)
+    return () => document.removeEventListener('close', onClose, true)
+  })
 
   onMount(() => {
     let disposed: FoliateViewElement | undefined
