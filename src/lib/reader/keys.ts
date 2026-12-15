@@ -23,8 +23,13 @@ export function keyIsClaimed(target: EventTarget | null, key: string): boolean {
   const element = target as Element
   // Anything inside a dialog belongs to the dialog, open or not.
   if (element.closest('dialog')) return true
+  // Media players with controls use Space and the arrows (play, seek,
+  // volume), as do ARIA widgets whose keyboard pattern moves with arrows.
   const editable = element.closest(
-    'textarea, select, [contenteditable]:not([contenteditable="false"])',
+    'textarea, select, [contenteditable]:not([contenteditable="false"]), ' +
+      'audio[controls], video[controls], ' +
+      '[role="slider"], [role="spinbutton"], [role="scrollbar"], [role="tab"], [role="radio"], ' +
+      '[role="option"], [role="menuitem"], [role="treeitem"], [role="gridcell"], [role="combobox"]',
   )
   if (editable) return true
   const input = element.closest('input')

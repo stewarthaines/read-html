@@ -40,6 +40,50 @@ test('keyboard paging: arrows, PageDown/PageUp, and Space', async ({ page }) => 
   await expect.poll(press('Space')).toBeGreaterThan(start)
 })
 
+// A book's own audio or video player uses Space and the arrows (play, seek,
+// volume); with it focused they must not also turn the page.
+test('keys pressed on an audio player in the book stay with the player', async ({ page }) => {
+  await openFixture(page)
+  const frame = page.frames().find((f) => f !== page.mainFrame())
+  if (!frame) throw new Error('no section frame')
+  // A real, loadable recording: a player whose source fails behaves differently.
+  const wav = (() => {
+    const samples = 4000
+    const b = Buffer.alloc(44 + samples)
+    b.write('RIFF', 0)
+    b.writeUInt32LE(36 + samples, 4)
+    b.write('WAVEfmt ', 8)
+    b.writeUInt32LE(16, 16)
+    b.writeUInt16LE(1, 20)
+    b.writeUInt16LE(1, 22)
+    b.writeUInt32LE(8000, 24)
+    b.writeUInt32LE(8000, 28)
+    b.writeUInt16LE(1, 32)
+    b.writeUInt16LE(8, 34)
+    b.write('data', 36)
+    b.writeUInt32LE(samples, 40)
+    b.fill(128, 44)
+    return 'data:audio/wav;base64,' + b.toString('base64')
+  })()
+  await frame.evaluate(async (src) => {
+    const audio = document.createElement('audio')
+    audio.controls = true
+    audio.id = 'player'
+    document.querySelector('p')?.prepend(audio)
+    await new Promise((resolve) => {
+      audio.addEventListener('loadedmetadata', resolve, { once: true })
+      audio.src = src
+    })
+  }, wav)
+  await frame.focus('#player')
+  const start = await readingFraction(page)
+  for (const key of ['ArrowRight', 'Space', 'PageDown']) {
+    await page.keyboard.press(key)
+    await page.waitForTimeout(400)
+    expect(await readingFraction(page)).toBe(start)
+  }
+})
+
 test('the TOC drawer navigates between chapters and stays open until closed', async ({ page }) => {
   const section = await openFixture(page)
   await page.getByRole('button', { name: 'Contents' }).click()

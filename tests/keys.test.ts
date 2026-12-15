@@ -41,6 +41,41 @@ describe('keyIsClaimed', () => {
     }
   })
 
+  it('leaves every key to audio and video players with controls', () => {
+    for (const html of [
+      '<audio controls data-target></audio>',
+      '<video controls data-target></video>',
+    ]) {
+      const player = element(html)
+      for (const key of [' ', 'ArrowRight', 'ArrowLeft', 'PageDown']) {
+        expect(keyIsClaimed(player, key)).toBe(true)
+      }
+    }
+  })
+
+  it('leaves a media element without controls to the book', () => {
+    expect(keyIsClaimed(element('<audio data-target></audio>'), 'ArrowRight')).toBe(false)
+  })
+
+  it('leaves every key to ARIA widgets that use arrows', () => {
+    for (const role of [
+      'slider',
+      'spinbutton',
+      'scrollbar',
+      'tab',
+      'radio',
+      'option',
+      'menuitem',
+      'treeitem',
+      'gridcell',
+      'combobox',
+    ]) {
+      expect(
+        keyIsClaimed(element(`<div role="${role}" tabindex="0" data-target></div>`), 'ArrowRight'),
+      ).toBe(true)
+    }
+  })
+
   it('does not count contenteditable="false" as editable', () => {
     expect(
       keyIsClaimed(element('<div contenteditable="false" data-target></div>'), 'ArrowRight'),
