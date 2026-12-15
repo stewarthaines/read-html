@@ -61,6 +61,16 @@ test('following a link from the keyboard moves focus to its target', async ({ pa
     .toBe('n2')
 })
 
+test('Back from a followed link returns focus to the link', async ({ page }) => {
+  await page.waitForTimeout(300)
+  await page.frameLocator('iframe').getByRole('link', { name: 'a note' }).focus()
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Notes')).toBeVisible()
+  await back(page).click()
+  await expect(heading(page, 'Chapter One')).toBeVisible()
+  await expect(page.frameLocator('iframe').getByRole('link', { name: 'a note' })).toBeFocused()
+})
+
 test('a non-linear chapter with its own contents entry is marked current', async ({ page }) => {
   await contents(page).getByRole('button', { name: 'Appendix' }).click()
   await expect(heading(page, 'Appendix')).toBeVisible()

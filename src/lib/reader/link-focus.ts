@@ -31,3 +31,82 @@ export function focusLinkTarget(element: HTMLElement): void {
   }
   element.focus({ preventScroll: true })
 }
+
+/** The link at a position restored from a CFI: the range's start lies in or
+ *  at the link (docs/SPEC.md, "Back to where you were"). */
+export function linkAtRange(range: Range): HTMLElement | null {
+  const { startContainer, startOffset } = range
+  const start =
+    startContainer.nodeType === 1
+      ? (startContainer.childNodes[startOffset] ?? startContainer)
+      : startContainer
+  const element = start.nodeType === 1 ? (start as Element) : start.parentElement
+  return (element?.closest('a[href]') ??
+    element?.querySelector('a[href]') ??
+    null) as HTMLElement | null
+}
+
+/** Foliate's view history, as far as the reader drives it. */
+export interface TrackableHistory extends EventTarget {
+  readonly canGoBack: boolean
+  readonly canGoForward: boolean
+  pushState(state: unknown): void
+  back(): void
+  forward(): void
+  clear(): void
+}
+
+/** Remembers, for each step of the view's history, the link that step was
+ *  followed from (as a CFI), so Back can return focus to that link. Foliate's
+ *  history holds only positions, and replaces them as the reader pages, so
+ *  the record is kept beside it, step for step. Wraps the instance's methods;
+ *  call before the view's first navigation. */
+export function trackLinkReturns(
+  history: TrackableHistory,
+  onReturn: (linkCfi: string) => void,
+): { followingLink(linkCfi: string): void } {
+  let from: (string | null)[] = []
+  let index = -1
+  let pending: string | null = null
+  let changed = false
+  history.addEventListener('index-change', () => {
+    changed = true
+  })
+  const push = history.pushState.bind(history)
+  const back = history.back.bind(history)
+  const forward = history.forward.bind(history)
+  const clear = history.clear.bind(history)
+  history.pushState = (state) => {
+    changed = false
+    push(state)
+    // An unchanged position adds no step (foliate skips it).
+    if (changed) {
+      index += 1
+      from.length = index
+      from[index] = pending
+    }
+    pending = null
+  }
+  history.back = () => {
+    if (!history.canGoBack) return
+    const link = from[index]
+    index -= 1
+    back()
+    if (link) onReturn(link)
+  }
+  history.forward = () => {
+    if (!history.canGoForward) return
+    index += 1
+    forward()
+  }
+  history.clear = () => {
+    from = []
+    index = -1
+    clear()
+  }
+  return {
+    followingLink(linkCfi) {
+      pending = linkCfi
+    },
+  }
+}
