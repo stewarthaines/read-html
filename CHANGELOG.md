@@ -2,6 +2,12 @@
 
 Notable changes to READ.html, described from the reader's point of view. Implementation detail lives in the git history. This project follows [Semantic Versioning](https://semver.org).
 
+## [0.15.1] — 2026-12-15
+
+### Fixed
+
+- On iPhone, a book in scrolled view scrolls again after you close the contents or settings by tapping outside them.
+
 ## [0.15.0] — 2026-12-12
 
 ### Added
