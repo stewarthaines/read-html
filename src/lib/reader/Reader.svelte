@@ -13,6 +13,7 @@
   import {
     bookIsScripted,
     contributorsText,
+    goToAndFocus,
     goToPlace,
     languageMapText,
     openBook,
@@ -333,10 +334,17 @@
     tocDialog.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' })
   }
 
-  // The drawer stays open, so a reader can skip between chapters before
-  // closing it, the way a blog's post list works.
+  // Pinned beside the book, the contents stay, so a reader can skip between
+  // chapters. As a drawer they close and focus moves into the book where the
+  // entry leads (docs/SPEC.md), so reading carries on from there.
   function goToEntry(item: TocItem): void {
-    if (item.href) view?.goTo(item.href)
+    if (!item.href || !view) return
+    if (pinned) {
+      void view.goTo(item.href)
+      return
+    }
+    tocDialog.close()
+    void goToAndFocus(view, item.href)
   }
 
   // Pinning moves the contents from the drawer into a column beside the book;

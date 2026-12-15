@@ -68,10 +68,6 @@ test('downloads a book with %20 in its URL and reads it end-to-end (§3.7)', asy
     .getByRole('button', { name: 'Chapter Two' })
     .click()
   await expect(section.getByRole('heading', { name: 'Chapter Two' })).toBeVisible()
-  await page
-    .getByRole('dialog', { name: 'Contents' })
-    .getByRole('button', { name: 'Close' })
-    .click()
 
   // The reader's Library button returns to the catalog it was opened from;
   // the catalog's own Library button then shows the book in the collection.

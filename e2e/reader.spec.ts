@@ -93,18 +93,29 @@ test('keys pressed on an audio player in the book stay with the player', async (
   }
 })
 
-test('the TOC drawer navigates between chapters and stays open until closed', async ({ page }) => {
+// As a drawer the contents close on a choice and reading carries on in the
+// book: focus moves to where the entry leads (docs/SPEC.md).
+test('choosing a chapter in the TOC drawer closes it and moves focus into the book', async ({
+  page,
+}) => {
   const section = await openFixture(page)
-  await page.getByRole('button', { name: 'Contents' }).click()
   const drawer = page.getByRole('dialog')
-  await expect(drawer).toBeVisible()
-  await drawer.getByRole('button', { name: 'Chapter Three' }).click()
-  await expect(section.getByRole('heading', { name: 'Chapter Three' })).toBeVisible()
-  await expect(drawer).toBeVisible()
-  await drawer.getByRole('button', { name: 'Chapter Two' }).click()
-  await expect(section.getByRole('heading', { name: 'Chapter Two' })).toBeVisible()
-  await drawer.getByRole('button', { name: 'Close' }).click()
-  await expect(drawer).not.toBeVisible()
+  for (const chapter of ['Chapter Three', 'Chapter Two']) {
+    await page.getByRole('button', { name: 'Contents' }).click()
+    await expect(drawer).toBeVisible()
+    await drawer.getByRole('button', { name: chapter }).click()
+    await expect(section.getByRole('heading', { name: chapter })).toBeVisible()
+    await expect(drawer).not.toBeVisible()
+    await expect
+      .poll(() =>
+        page
+          .frames()
+          .find((frame) => frame !== page.mainFrame())
+          ?.evaluate(() => document.hasFocus() && document.activeElement?.tagName)
+          .catch(() => null),
+      )
+      .toBe('BODY')
+  }
 })
 
 test('start screen and reader have no accessibility violations', async ({ page }) => {
@@ -138,7 +149,6 @@ for (const flow of ['Pages', 'Scroll'] as const) {
     const drawer = page.getByRole('dialog', { name: 'Contents' })
     await drawer.getByRole('button', { name: 'Chapter Three' }).click()
     await expect(section.getByRole('heading', { name: 'Chapter Three' })).toBeVisible()
-    await drawer.getByRole('button', { name: 'Close' }).click()
 
     // Well past the last page, then back at the start and past the first.
     const next = page.getByRole('button', { name: 'Next page' })
@@ -150,7 +160,6 @@ for (const flow of ['Pages', 'Scroll'] as const) {
     await page.getByRole('button', { name: 'Contents' }).click()
     await drawer.getByRole('button', { name: 'Chapter One' }).click()
     await expect(section.getByRole('heading', { name: 'Chapter One' })).toBeVisible()
-    await drawer.getByRole('button', { name: 'Close' }).click()
     const prev = page.getByRole('button', { name: 'Previous page' })
     for (let turn = 0; turn < 4; turn++) {
       await prev.click()
