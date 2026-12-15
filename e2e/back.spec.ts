@@ -42,6 +42,25 @@ test('a link into a non-linear chapter offers Back, which returns to the page it
   await expect(back(page)).toHaveCount(0)
 })
 
+// Keyboard and screen-reader users continue from where a link took them:
+// focus moves to the link's target, not left on the (now off-screen) link.
+test('following a link from the keyboard moves focus to its target', async ({ page }) => {
+  // Let the opening layout settle, as for paging (see below).
+  await page.waitForTimeout(300)
+  const link = page.frameLocator('iframe').getByRole('link', { name: 'a note' })
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(heading(page, 'Notes')).toBeVisible()
+  await expect
+    .poll(() =>
+      page
+        .frames()[1]
+        ?.evaluate(() => document.activeElement?.id ?? null)
+        .catch(() => null),
+    )
+    .toBe('n2')
+})
+
 test('a non-linear chapter with its own contents entry is marked current', async ({ page }) => {
   await contents(page).getByRole('button', { name: 'Appendix' }).click()
   await expect(heading(page, 'Appendix')).toBeVisible()

@@ -91,6 +91,7 @@ A link in the text can lead into a chapter outside the reading order (a notes or
 Accepted when (e2e: `e2e/back.spec.ts`):
 
 - Following a link in the book, or choosing a contents entry, offers a Back button in the toolbar. Back returns to the page the reader was on before that move (paging since then does not add steps), and each further Back undoes one earlier move. With nothing to go back to, the button is not shown. Opening a book, paging and a place link's own opening position add no step.
+- Following a link in the book moves focus to where it leads: the element the link's fragment names (made focusable with `tabindex="-1"` if it is not already), or the chapter's body for a link to a whole chapter, so a keyboard or screen-reader user carries on from there rather than from the link left behind.
 - While a non-linear chapter that has no contents entry of its own is shown, no contents entry is marked current. A non-linear chapter with its own entry marks that entry as usual, and linear chapters are unchanged.
 - Out of scope: a Forward button, and tying these steps to the browser's own Back, which belongs to the catalog (see "A catalog keeps its address").
 

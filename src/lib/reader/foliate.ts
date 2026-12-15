@@ -7,6 +7,7 @@ import { rewriteDataSrcMarkup } from '../scripting/data-src'
 import { STRIPPABLE_TYPES, stripScripts } from '../scripting/strip'
 import { isBookServingAvailable, servedSectionUrl, startBookServer } from './book-server'
 import { resolvePlace, type PlaceLink } from './place-link'
+import { focusLinkTarget, linkFocusTarget, type LinkAnchor } from './link-focus'
 
 export interface TocItem {
   label: string
@@ -88,7 +89,12 @@ export interface FoliateViewElement extends HTMLElement {
   // element re-render via its ResizeObserver; ones that only change a CSS
   // custom property (max-column-count) need this called explicitly, exactly
   // as the paginator does internally for max-inline-size.
-  renderer: HTMLElement & { setStyles?: (css: string) => void; render?: () => void }
+  renderer: HTMLElement & {
+    setStyles?: (css: string) => void
+    render?: () => void
+    /** The section documents on show, with their spine index. */
+    getContents?: () => { index: number; doc: Document }[]
+  }
   open(book: FoliateBook): Promise<void>
   init(options: { lastLocation?: string; showTextStart?: boolean }): Promise<void>
   goTo(target: string | number): Promise<unknown>
@@ -259,6 +265,18 @@ export async function openBook(options: OpenBookOptions): Promise<FoliateViewEle
       (event as CustomEvent<SectionLoadDetail>).detail.doc,
       view.isFixedLayout === true,
     )
+  })
+  // Links inside the book: go to the target, then move focus there, so a
+  // keyboard or screen-reader user continues from where the link led.
+  view.addEventListener('link', (event) => {
+    event.preventDefault()
+    const { href } = (event as CustomEvent<{ href: string }>).detail
+    void view.goTo(href).then((resolved) => {
+      const { index, anchor } = (resolved ?? {}) as { index?: number; anchor?: LinkAnchor }
+      const doc = view.renderer.getContents?.().find((c) => c.index === index)?.doc
+      const target = doc ? linkFocusTarget(doc, anchor) : null
+      if (target) focusLinkTarget(target)
+    })
   })
   view.addEventListener('relocate', (event) => {
     const { cfi, fraction, tocItem, section } = (event as CustomEvent<Relocation>).detail
