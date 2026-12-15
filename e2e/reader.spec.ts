@@ -40,6 +40,15 @@ test('keyboard paging: arrows, PageDown/PageUp, and Space', async ({ page }) => 
   await expect.poll(press('Space')).toBeGreaterThan(start)
 })
 
+// The window title names the open book, so a screen reader announces it on
+// switching windows or tabs; the library restores the app's name.
+test('the window title names the open book while it is read', async ({ page }) => {
+  await openFixture(page)
+  await expect(page).toHaveTitle('Basic LTR — READ.html')
+  await page.getByRole('button', { name: 'Library' }).click()
+  await expect(page).toHaveTitle('READ.html')
+})
+
 // A book's own audio or video player uses Space and the arrows (play, seek,
 // volume); with it focused they must not also turn the page.
 test('keys pressed on an audio player in the book stay with the player', async ({ page }) => {

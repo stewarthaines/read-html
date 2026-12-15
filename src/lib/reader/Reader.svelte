@@ -134,6 +134,18 @@
 
   const toc = $derived(view?.book.toc ?? [])
   const title = $derived(languageMapText(view?.book.metadata?.title))
+
+  // The window title names the open book (docs/SPEC.md, the reader view), so
+  // assistive technology announces which book a window or tab holds; the
+  // app's own title comes back when the book closes.
+  $effect(() => {
+    if (!title) return
+    const appTitle = document.title
+    document.title = `${title} — ${appTitle}`
+    return () => {
+      document.title = appTitle
+    }
+  })
   const author = $derived(contributorsText(view?.book.metadata?.author))
   // Pinning needs room for a readable book beside the column; on a narrower
   // window a pinned setting waits, and the contents open as the drawer.
