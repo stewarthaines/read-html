@@ -8,18 +8,22 @@ Sections render in `srcdoc` iframes (patch 6 in `vendor/foliate-js/VENDORED.md`)
 
 ## Contract
 
-Where a service worker controls the reader page, the reader:
+Where the reader's own worker controls the reader page (the `READ.sw.js` registered beside it, [PWA_MANIFEST.md](./PWA_MANIFEST.md)), the reader:
 
-- loads each section by navigating its frame to `/__book/<book id>/<container path>` (vendored patch 8) instead of setting `srcdoc`, so the section document's address is that URL and relative references resolve under it;
+- loads each section by navigating its frame to `<reader path>/__book/<book id>/<container path>` (vendored patch 8), so `/READ.html/__book/…` for a reader at `/READ.html`, instead of setting `srcdoc`, so the section document's address is that URL and relative references resolve under it;
 - answers the worker's `book-file` message for the open book while it is open: the message is `{ type: 'book-file', workspaceId, path }` with a reply port, and the reply is `{ ok: true, bytes, contentType }` for a file of the book, `{ ok: false, reason: 'not-found' }` for a file the book lacks, or `{ ok: false, reason: 'not-mine' }` when `workspaceId` is not the open book's id, so another page on the origin may still answer.
 
 The book id is the library id (the SHA-256 of the bytes). The container path is the path inside the EPUB container, so `OEBPS/video/clip.mp4` for a manifest item at that href.
 
 A section's own URL is answered with the markup the engine prepared for it: scripts stripped unless the book has consent (§3.4), clip `data-src` rewritten, static references already pointing at `blob:` URLs, which a same-origin document may use. Any other markup answered over the route is stripped the same way unless the book has consent, so the route never hands out more than a frame would have received.
 
-The worker is the host's. It must own the route `/__book/` on the origin, ask every window client with a `MessageChannel`, treat the first `ok` as the answer, and honour `Range` requests, since WebKit will not play media from a server that ignores them. SEED.html's worker is the first such host, and the reader shares its origin at `readitinabook.com/read/`; a dedicated origin would ship a worker of the same shape.
+The route sits under the reader's own path so that it falls inside the reader worker's scope: a frame navigation is matched to a worker by its URL, and `/READ.html/__book/…` is inside the scope `/READ.html` while a bare `/__book/…` is not. A reader served at a directory (`/`, `/reader/`) gets `/__book/`, `/reader/__book/`.
 
-Where no worker controls the page, a `file://` copy, a plain static host, or a hosted page before its first visit installs the worker, nothing here runs: sections load as `srcdoc`, no message is answered, and a runtime reference resolves to nothing, as before.
+The worker is the host's. It must answer the route under its scope, ask the reader's pages with a `MessageChannel` (its window clients under the scope that are not themselves under the route, since book frames never answer), treat the first `ok` as the answer, and honour `Range` requests, since WebKit will not play media from a server that ignores them. SEED.html's origin, readitinabook.com, is the first such host, with `READ.sw.js` beside `/READ.html`.
+
+Under any other worker the reader does not use the route. On a shared origin, the host's root worker may control a reader page until the reader's own worker claims it; that worker does not answer the reader's route, and a frame sent there would reach the network. So the check is the controller's script, not merely that one exists.
+
+Where the reader's worker does not control the page, a `file://` copy, a host with no `READ.sw.js`, or a hosted page before its first visit installs the worker, nothing here runs: sections load as `srcdoc`, no message is answered, and a runtime reference resolves to nothing, as before.
 
 ## Engines
 
