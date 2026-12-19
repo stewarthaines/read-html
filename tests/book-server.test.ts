@@ -1,20 +1,18 @@
 // @vitest-environment jsdom
 import { expect, test } from 'vitest'
-import {
-  BOOK_ROUTE,
-  answerBookFile,
-  bookRoutePath,
-  type ServedBook,
-} from '../src/lib/reader/book-server'
+import { answerBookFile, bookRoutePath, type ServedBook } from '../src/lib/reader/book-server'
 
 const XHTML = 'application/xhtml+xml'
 const ID = 'a'.repeat(64)
 
-test('builds the served path from the book id and a container path, encoding segments', () => {
-  expect(bookRoutePath(ID, 'OEBPS/text/ch 1.xhtml', 'http://localhost:5173')).toBe(
-    `http://localhost:5173${BOOK_ROUTE}${ID}/OEBPS/text/ch%201.xhtml`,
+test('builds the served path under the route base from the book id and a container path, encoding segments', () => {
+  const base = 'http://localhost:5173/READ.html/__book/'
+  expect(bookRoutePath(ID, 'OEBPS/text/ch 1.xhtml', base)).toBe(
+    `${base}${ID}/OEBPS/text/ch%201.xhtml`,
   )
-  expect(bookRoutePath('id', './OEBPS//a.png')).toBe(`${BOOK_ROUTE}id/OEBPS/a.png`)
+  expect(bookRoutePath('id', './OEBPS//a.png', '/READ.html/__book/')).toBe(
+    '/READ.html/__book/id/OEBPS/a.png',
+  )
 })
 
 const scripted =

@@ -1,16 +1,15 @@
-// The served book (docs/SERVED_BOOK.md). Where a service worker on the
-// host origin answers `GET /__book/<book>/<path>` by asking its window
-// clients for the bytes over a message channel, this page answers for the
-// book it has open, and each section is loaded by navigating its frame to
-// the served URL (vendored patch 8) rather than as `srcdoc`, so the section
-// document has a real address and a reference a consented book's script
-// builds at runtime resolves to the book's own file. Where no worker
-// controls the page (a file:// copy, a plain static host) nothing here runs
-// and sections load as `srcdoc`, as before.
+// The served book (docs/SERVED_BOOK.md). Where the reader's own worker
+// (reader-worker.ts) controls the page, it answers
+// `GET <reader path>/__book/<book>/<path>` by asking the reader's pages for
+// the bytes over a message channel; this page answers for the book it has
+// open, and each section is loaded by navigating its frame to the served URL
+// (vendored patch 8) rather than as `srcdoc`, so the section document has a
+// real address and a reference a consented book's script builds at runtime
+// resolves to the book's own file. Under any other worker, or none (a
+// file:// copy, a plain static host), nothing here runs and sections load as
+// `srcdoc`, as before.
 import { STRIPPABLE_TYPES, stripScripts } from '../scripting/strip'
-
-/** The route the host's worker reserves; the book id and container path follow. */
-export const BOOK_ROUTE = '/__book/'
+import { bookRouteBase, isReaderWorkerScript, readerScope } from './reader-worker'
 
 /** The worker's question, posted to every window client with a reply port. */
 export interface BookFileRequest {
@@ -34,24 +33,30 @@ export interface ServedBook {
   resources?: { manifest?: { href: string; mediaType?: string }[] }
 }
 
-/** Whether a base under the route means anything here: http with a worker in control. */
+/**
+ * Whether the route means anything here: http, with the reader's own worker
+ * in control. Another worker on the origin (the host's root worker, before
+ * the reader's has claimed the page) does not answer the route, and a frame
+ * sent there would reach the network instead.
+ */
 export function isBookServingAvailable(): boolean {
   if (typeof location === 'undefined' || !location.protocol.startsWith('http')) return false
-  return !!(typeof navigator !== 'undefined' && navigator.serviceWorker?.controller)
+  const controller = typeof navigator === 'undefined' ? null : navigator.serviceWorker?.controller
+  return !!controller && isReaderWorkerScript(controller.scriptURL, location.href)
 }
 
-/** The route path for a container path, without the availability check (testable). */
-export function bookRoutePath(bookId: string, path: string, origin = ''): string {
+/** The route path for a container path under a route base (testable). */
+export function bookRoutePath(bookId: string, path: string, base: string): string {
   const segments = path
     .split('/')
     .filter((segment) => segment !== '' && segment !== '.')
     .map(encodeURIComponent)
-  return `${origin}${BOOK_ROUTE}${encodeURIComponent(bookId)}/${segments.join('/')}`
+  return `${base}${encodeURIComponent(bookId)}/${segments.join('/')}`
 }
 
 /** The absolute URL a section is served at; its frame navigates there. */
 export function servedSectionUrl(bookId: string, sectionHref: string): string {
-  return bookRoutePath(bookId, sectionHref, location.origin)
+  return bookRoutePath(bookId, sectionHref, location.origin + bookRouteBase(readerScope()))
 }
 
 /**

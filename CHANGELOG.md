@@ -2,6 +2,12 @@
 
 Notable changes to READ.html, described from the reader's point of view. Implementation detail lives in the git history. This project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- Installed as an app, the reader opens without a network where the site hosting it provides an offline worker, as readitinabook.com will.
+
 ## [0.15.1] — 2026-12-15
 
 ### Fixed
