@@ -21,6 +21,7 @@
     type TocItem,
   } from './foliate'
   import { keyIsClaimed } from './keys'
+  import { chapterOutline, type OutlineEntry } from './outline'
   import type { PlaceLink } from './place-link'
 
   interface Props {
@@ -90,6 +91,14 @@
   let canGoBack = $state(false)
   // While a picture is shown fullscreen, the reader behind it is inert.
   let viewingPicture = $state(false)
+  // The shown chapter's sections, and its index in the book's sections
+  // (docs/SPEC.md, "A chapter's sections beside the text"). The scrolled
+  // flow holds one chapter at a time, so the latest load is the one shown.
+  let outline = $state.raw<{ index: number; entries: OutlineEntry[] }>({ index: -1, entries: [] })
+  // The width of the book and its side columns, which decides whether the
+  // outline fits beside the text.
+  let bodyWidth = $state(0)
+  let paneWidth = $state(0)
 
   // A place named while the book is open moves there without reopening.
   $effect(() => {
@@ -139,6 +148,22 @@
   // window a pinned setting waits, and the contents open as the drawer.
   const wide = new MediaQuery('min-width: 50rem')
   const pinned = $derived(settings.tocPinned && wide.current)
+  // The outline shows only where the text beside it keeps a readable width.
+  // In the scrolled flow foliate pads the text on each side by a share of
+  // the book's width (paginator.js, --_gap 7%, turned into g / (1 - g)), so
+  // the text is that width less two gutters, up to foliate's 720px measure.
+  const OUTLINE_REM = 14
+  const SMALLEST_TEXT = 600
+  const FOLIATE_GAP = 0.07
+  const outlineFits = $derived.by(() => {
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+    const book = bodyWidth - paneWidth - OUTLINE_REM * rem
+    const gutter = FOLIATE_GAP / (1 - FOLIATE_GAP)
+    return book * (1 - 2 * gutter) >= SMALLEST_TEXT
+  })
+  const showOutline = $derived(
+    pinned && settings.flow === 'scrolled' && outline.entries.length >= 2 && outlineFits,
+  )
   // Toolbar paging is logical (§3.3: "next" advances in reading order); only
   // the arrow glyphs are physical, following the book's progression direction.
   const bookIsRtl = $derived(view?.book.dir === 'rtl')
@@ -209,7 +234,10 @@
   // document, however late its script added them) and see their
   // preventDefault. The iframe also needs an accessible name, which foliate
   // does not set.
-  function handleSectionLoad(doc: Document, fixedLayout: boolean): void {
+  function handleSectionLoad(doc: Document, fixedLayout: boolean, index: number): void {
+    // The first chapter loads before openBook resolves, so `view` is not set
+    // yet: the index is kept and the chapter's href looked up on a jump.
+    outline = { index, entries: fixedLayout ? [] : chapterOutline(doc) }
     doc.defaultView?.addEventListener('keydown', handleKeydown)
     // Foliate swipes reflowable sections itself; a fixed-layout page is
     // swiped here (docs/SPEC.md, "Swiping fixed-layout pages").
@@ -334,6 +362,32 @@
     settings.tocPinned = true
   }
 
+  // A section of the chapter, by its id as written: foliate splits the href
+  // on '#' and decodes only the path. A move like a link, so Back returns.
+  function goToSection(entry: OutlineEntry): void {
+    const href = view?.book.sections?.[outline.index]?.id
+    if (href) void view?.goTo(`${href}#${entry.id}`)
+  }
+
+  // Keeps bodyWidth and paneWidth current as the window and the pinned
+  // contents change. The book's own column is not measured: it narrows when
+  // the outline shows, which would feed back into whether it shows.
+  function measureBody(body: HTMLElement): () => void {
+    return observeWidth(body, (width) => (bodyWidth = width))
+  }
+  function measurePane(pane: HTMLElement): () => void {
+    const stop = observeWidth(pane, (width) => (paneWidth = width))
+    return () => {
+      stop()
+      paneWidth = 0
+    }
+  }
+  function observeWidth(element: HTMLElement, onwidth: (width: number) => void): () => void {
+    const observer = new ResizeObserver(() => onwidth(element.getBoundingClientRect().width))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }
+
   // Brings the current entry into view once, when the pinned column appears.
   function showCurrent(pane: HTMLElement): void {
     pane.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' })
@@ -438,9 +492,14 @@
       >{bookIsRtl ? '‹' : '›'}</button
     >
   </header>
-  <div class="body" inert={viewingPicture}>
+  <div class="body" inert={viewingPicture} {@attach measureBody}>
     {#if pinned}
-      <aside class="toc toc-pane" aria-label={t('Contents')} {@attach showCurrent}>
+      <aside
+        class="toc toc-pane"
+        aria-label={t('Contents')}
+        {@attach showCurrent}
+        {@attach measurePane}
+      >
         {#snippet paneControls()}
           <button
             onclick={() => (settings.tocPinned = false)}
@@ -475,6 +534,17 @@
         {/if}
       </div>
     </main>
+    {#if showOutline}
+      <nav class="outline" aria-label={t('Sections')}>
+        <ul>
+          {#each outline.entries as entry (entry.id)}
+            <li class:sub={entry.level === 3}>
+              <button onclick={() => goToSection(entry)} dir="auto">{entry.label}</button>
+            </li>
+          {/each}
+        </ul>
+      </nav>
+    {/if}
   </div>
   <PictureViewer bind:this={pictureViewer} onopenchange={(open) => (viewingPicture = open)} />
 </div>
@@ -602,6 +672,47 @@
     overflow-y: auto;
     padding-inline: 1rem;
     border-inline-end: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
+  }
+
+  /* The chapter's sections, at the inline end opposite the contents; outside
+     the book's scroller, so it stays put while the text scrolls. */
+  .outline {
+    flex: none;
+    box-sizing: border-box;
+    inline-size: 14rem;
+    overflow-y: auto;
+    padding: 1rem;
+    border-inline-start: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
+    font-size: 0.875rem;
+  }
+
+  .outline ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .outline li.sub {
+    padding-inline-start: 1rem;
+  }
+
+  .outline button {
+    display: block;
+    inline-size: 100%;
+    padding: 0.375rem 0.5rem;
+    background: none;
+    border: none;
+    color: CanvasText;
+    cursor: pointer;
+    font: inherit;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  @media (hover: hover) {
+    .outline button:hover {
+      background: color-mix(in srgb, CanvasText 6%, Canvas);
+    }
   }
 
   .toc-head button {

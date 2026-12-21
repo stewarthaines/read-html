@@ -228,8 +228,9 @@ export interface OpenBookOptions {
    * a worker controls the page. Omit and nothing is served.
    */
   bookId?: string
-  /** `fixedLayout`: the section is a page of a fixed-layout book. */
-  onSectionLoad: (doc: Document, fixedLayout: boolean) => void
+  /** `fixedLayout`: the section is a page of a fixed-layout book; `index`
+   *  is the section's place in `book.sections`. */
+  onSectionLoad: (doc: Document, fixedLayout: boolean, index: number) => void
   onRelocate: (location: Relocation) => void
 }
 
@@ -255,10 +256,8 @@ export async function openBook(options: OpenBookOptions): Promise<FoliateViewEle
     close()
   }
   view.addEventListener('load', (event) => {
-    options.onSectionLoad(
-      (event as CustomEvent<SectionLoadDetail>).detail.doc,
-      view.isFixedLayout === true,
-    )
+    const { doc, index } = (event as CustomEvent<SectionLoadDetail>).detail
+    options.onSectionLoad(doc, view.isFixedLayout === true, index)
   })
   view.addEventListener('relocate', (event) => {
     const { cfi, fraction, tocItem, section } = (event as CustomEvent<Relocation>).detail
