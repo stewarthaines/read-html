@@ -2,6 +2,12 @@
 
 Notable changes to READ.html, described from the reader's point of view. Implementation detail lives in the git history. This project follows [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- In scrolled view with the contents pinned, a chapter's sections are listed beside the text on a wide enough screen; choosing one goes there, and Back returns.
+
 ## [0.16.0] — 2026-12-19
 
 ### Added
