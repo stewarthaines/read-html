@@ -1240,6 +1240,97 @@ function picturesBook() {
   }
 }
 
+/**
+ * Chapter One has sections for the outline beside the text: h2/h3 with ids,
+ * plus headings the outline leaves out or relabels. Chapter Two has one
+ * section, too few for an outline.
+ * @returns {Book}
+ */
+function sectionsBook() {
+  const title = 'Sections Book'
+  const chapters = [
+    { file: 'chapter1.xhtml', title: 'Chapter One' },
+    { file: 'chapter2.xhtml', title: 'Chapter Two' },
+  ]
+  /** @param {string} name @param {number} count */
+  const paragraphs = (name, count) =>
+    Array.from(
+      { length: count },
+      (_, i) => `    <p>Paragraph ${i + 1} of ${name}. ${PARAGRAPH_BODY}</p>`,
+    ).join('\n')
+  const chapterOne = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+  <head>
+    <title>Chapter One</title>
+  </head>
+  <body>
+    <h1 id="top">Chapter One</h1>
+${paragraphs('the opening', 4)}
+    <h2 id="arrival">Arrival<sup><a epub:type="noteref" href="#fn1">1</a></sup></h2>
+${paragraphs('Arrival', 6)}
+    <h3 id="the-ship">The ship</h3>
+${paragraphs('The ship', 6)}
+    <h2>Unaddressed</h2>
+${paragraphs('Unaddressed', 3)}
+    <h2 id="hidden" hidden="hidden">Hidden</h2>
+    <h2 id="the-house">The house</h2>
+${paragraphs('The house', 6)}
+    <h2 id="the-house">The house again</h2>
+${paragraphs('The house again', 3)}
+    <h2 id="map" aria-label="The map"><img src="cover.svg" alt="" width="40" height="60"/></h2>
+${paragraphs('The map', 6)}
+    <section id="The-garden">
+      <h2>The garden</h2>
+${paragraphs('The garden', 4)}
+    </section>
+    <h2 id="last-years">Last years</h2>
+${paragraphs('Last years', 20)}
+    <aside epub:type="footnote" id="fn1"><p>A footnote.</p></aside>
+  </body>
+</html>
+`
+  const chapterTwo = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <title>Chapter Two</title>
+  </head>
+  <body>
+    <h1>Chapter Two</h1>
+    <h2 id="only">Only section</h2>
+${paragraphs('Chapter Two', 6)}
+  </body>
+</html>
+`
+  return {
+    filename: 'sections-book.epub',
+    entries: [
+      // The mimetype entry must come first, exactly this content, no newline.
+      { name: 'mimetype', data: 'application/epub+zip' },
+      { name: 'META-INF/container.xml', data: CONTAINER_XML },
+      {
+        name: 'OEBPS/package.opf',
+        data: packageOpf({
+          identifier: 'urn:uuid:00000000-0000-0000-0000-000000000019',
+          title,
+          creator: 'Fixture Author',
+          language: 'en',
+          chapters,
+        }),
+      },
+      {
+        name: 'OEBPS/nav.xhtml',
+        data: navXhtml(
+          title,
+          chapters.map((chapter) => ({ label: chapter.title, href: chapter.file })),
+        ),
+      },
+      { name: 'OEBPS/cover.svg', data: coverSvg('Sections', '#445566') },
+      { name: 'OEBPS/chapter1.xhtml', data: chapterOne },
+      { name: 'OEBPS/chapter2.xhtml', data: chapterTwo },
+    ],
+  }
+}
+
 const outputs = [
   basicLtr,
   rtlBook,
@@ -1260,6 +1351,7 @@ const outputs = [
   longToc,
   notesBook,
   picturesBook,
+  sectionsBook,
 ]
 
 mkdirSync(outDir, { recursive: true })
