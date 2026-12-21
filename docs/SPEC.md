@@ -2,6 +2,21 @@
 
 Living acceptance criteria, extracted from and subordinate to `docs/BOOTSTRAP.md` (the founding spec). Every feature lands as: (1) acceptance criteria here, (2) a failing e2e or unit test, (3) implementation to green.
 
+## A chapter's sections beside the text (post-0.16)
+
+A long chapter in scrolled view gives the reader no map of itself: a family history with a dozen sections to a chapter, say. With the contents pinned and room to spare, the chapter's sections are listed beside the text, and choosing one goes there. "Chapter" here is one file of the book's reading order: a contents entry whose text spans several files gets a list for each file.
+
+Accepted when (e2e: `e2e/section-outline.spec.ts`; unit: `tests/outline.test.ts`):
+
+- In scrolled view with the contents pinned, a chapter with two or more addressable h2/h3 headings shows them in a navigation landmark named Sections, at the inline end of the interface (opposite the contents), in document order, h3 entries indented. A heading is addressable when it has an id, or when it opens (is the first element of) a `<section>` with an id, as djot and pandoc write sections; it then goes by the section's id. h1, other levels and headings that are neither are not listed. It stays put while the text scrolls, and a long list scrolls within itself.
+- An entry's label is the heading's text, whitespace collapsed, without footnote reference marks (`epub:type="noteref"`, `role="doc-noteref"`); a heading with no text uses its `aria-label`, and one with neither is left out. Labels take their direction from their own text.
+- A heading the book's markup hides (`hidden`, or inside `aria-hidden="true"`) is left out. Where headings share an id, only the first is listed (the one the id reaches).
+- Choosing an entry brings that heading to the top of the view, or as near as the chapter's end allows, and offers Back, which returns to where the reader was. Choosing the same entry twice adds one Back step.
+- Moving to another chapter replaces the list with that chapter's sections, or removes it if the chapter has fewer than two.
+- The list is not shown in paginated view, for fixed-layout books, or while the contents are not pinned; switching to scrolled view shows it without a reload. It is shown only where the text beside it keeps at least 600px (foliate's scrolled text is the book's width less a 7%-based gutter each side, up to 720px), so about a 1250px window at the default font size; resizing shows or hides it. The text may move sideways as it appears or goes.
+- Every entry is reachable and operable by keyboard.
+- Out of scope: marking the section being read while scrolling (wanted later); headings other than h2/h3; an outline in paginated view; a control to hide it other than unpinning the contents.
+
 ## Share a book's link (post-0.14)
 
 Installed as a home-screen app, the reader has no address bar, so the `?book=` link of an open book could not be copied to send to someone.
