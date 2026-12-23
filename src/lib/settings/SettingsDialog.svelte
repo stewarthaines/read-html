@@ -1,9 +1,11 @@
 <script lang="ts">
   import { REPO_URL, VERSION } from '../about'
+  import type { FetchProgress } from '../catalog/fetch-progress'
   import { t } from '../i18n/index.svelte'
   import { listBooks, updateBook } from '../storage/metadata'
   import type { BookRecord } from '../storage/types'
   import { backdropClose } from '../ui/backdrop.svelte'
+  import Progress from '../ui/Progress.svelte'
   import { editorUrl } from '../editor'
   import { shareBook, shareUrl } from '../share'
   import { FONT_SIZE_MAX, FONT_SIZE_MIN, FONT_SIZE_STEP, settings } from './index.svelte'
@@ -22,8 +24,9 @@
       /** Present when a catalog offers a newer version of the open book:
        *  replaces it and reopens the book. Rejects with a readable message. */
       onupdate?: () => Promise<void>
-      /** How far a running update has got ('' before the first report). */
-      updating?: string | null
+      /** How far a running update has got, whether pressed here or
+       *  automatic; null when none is running. */
+      updating?: FetchProgress | null
     }
   }
   let { reading }: Props = $props()
@@ -55,19 +58,16 @@
     trusted = (await listBooks()).filter((book) => book.scriptingConsent === true)
   }
 
-  let updating = $state(false)
+  const updating = $derived(reading?.updating ?? null)
   let updateError = $state('')
 
   async function update(): Promise<void> {
     if (!reading?.onupdate) return
-    updating = true
     updateError = ''
     try {
       await reading.onupdate()
     } catch (cause) {
       updateError = cause instanceof Error ? cause.message : String(cause)
-    } finally {
-      updating = false
     }
   }
 
@@ -94,15 +94,16 @@
 <dialog bind:this={dialog} aria-label={t('Settings')} use:backdropClose>
   <form method="dialog">
     {#if reading?.onupdate}
-      <section class="update" aria-label={t('Update available')}>
+      <section class="update" class:running={updating !== null} aria-label={t('Update available')}>
         <p>{t('A newer version of this book is available.')}</p>
-        <button type="button" class="action" disabled={updating} onclick={update}
-          >{updating
-            ? reading.updating
-              ? `${t('Updating…')} ${reading.updating}`
-              : t('Updating…')
-            : t('Update')}</button
+        <button type="button" class="action" disabled={updating !== null} onclick={update}
+          >{updating ? t('Updating…') : t('Update')}</button
         >
+        <!-- The reader's own status line is behind this modal dialog. -->
+        <span role="status" class="visually-hidden">{updating ? t('Updating the book…') : ''}</span>
+        {#if updating}
+          <div class="update-progress"><Progress progress={updating} /></div>
+        {/if}
         {#if updateError}
           <p role="alert">{updateError}</p>
         {/if}
@@ -344,6 +345,7 @@
 
   /* The update offer leads the dialog, set apart like the badge that led here. */
   .update {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -351,8 +353,30 @@
     gap: 0.5rem 0.75rem;
     padding: 0.625rem 0.75rem;
     border-radius: 0.375rem;
+    border: 1px solid var(--app-notice);
     background: var(--app-notice);
     color: var(--app-notice-fg);
+  }
+
+  /* The notice colour says an update is waiting; one that is running is not. */
+  .update.running {
+    border-color: color-mix(in srgb, CanvasText 20%, Canvas);
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .update-progress {
+    flex-basis: 100%;
+    --progress-size: 100%;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .update p {
@@ -372,7 +396,8 @@
   }
 
   .update button:disabled {
-    opacity: 0.75;
+    color: GrayText;
+    background: color-mix(in srgb, CanvasText 8%, Canvas);
   }
 
   .update p[role='alert'] {

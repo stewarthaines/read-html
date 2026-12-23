@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import { SvelteMap } from 'svelte/reactivity'
-  import { locale, t } from '../i18n/index.svelte'
+  import { t } from '../i18n/index.svelte'
   import type { BookRecord, BookStorage } from '../storage/types'
   import { updateBook } from '../storage/metadata'
   import { downloadBook } from './download'
-  import { formatProgress } from './fetch-progress'
+  import Progress from '../ui/Progress.svelte'
+  import { NOT_YET, type FetchProgress } from './fetch-progress'
   import { fetchCatalog, type CatalogFeed } from './feed'
   import { saveCatalog, savedCatalogs } from './saved.svelte'
   import { offersUpdate } from './updates'
@@ -33,19 +34,21 @@
   let feed = $state<CatalogFeed>()
   let loading = $state(false)
   let error = $state('')
-  let busyHref = $state('')
-  // How far the busy entry's download has got ('' until the first chunk).
-  let busyProgress = $state('')
+  // How far each running download has got, keyed by entry href: several can
+  // run at once, and each entry shows its own.
+  const running = new SvelteMap<string, FetchProgress>()
+
   // Download an entry's book and remember the feed it was listed in and the
   // catalog version it answered: the library checks that feed for updates,
   // and the entry stops offering the version once taken.
   async function acquire(
+    entryHref: string,
     href: string,
     version: string | null,
     feedUrl: string,
   ): Promise<BookRecord> {
     const record = await downloadBook(await storage, href, trusted, (step) => {
-      busyProgress = formatProgress(step, locale())
+      running.set(entryHref, step)
     })
     const patch: Partial<BookRecord> = {}
     if (version && record.catalogVersion !== version) patch.catalogVersion = version
@@ -91,16 +94,15 @@
   }
 
   async function download(href: string, version: string | null): Promise<void> {
-    busyHref = href
+    running.set(href, NOT_YET)
     error = ''
     try {
-      acquired.set(href, await acquire(href, version, feedUrl()))
+      acquired.set(href, await acquire(href, href, version, feedUrl()))
       onacquire()
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
-      busyHref = ''
-      busyProgress = ''
+      running.delete(href)
     }
   }
 
@@ -108,44 +110,38 @@
   // feed to the EPUB and acquire that. A detail feed with no EPUB is a loud
   // failure, not a silent no-op.
   async function resolve(detailHref: string): Promise<void> {
-    busyHref = detailHref
+    running.set(detailHref, NOT_YET)
     error = ''
     try {
       const detail = await fetchCatalog(detailHref)
       const epub = detail.entries.find((entry) => entry.kind === 'epub')
       if (!epub) throw new Error(t('No EPUB found for this book.'))
-      acquired.set(detailHref, await acquire(epub.href, epub.version, detail.url))
+      acquired.set(detailHref, await acquire(detailHref, epub.href, epub.version, detail.url))
       onacquire()
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
-      busyHref = ''
-      busyProgress = ''
+      running.delete(detailHref)
     }
   }
 
   // Re-download a held book's newer version; the parent replaces the old copy.
   async function update(previous: BookRecord, href: string, version: string | null): Promise<void> {
-    busyHref = href
+    running.set(href, NOT_YET)
     error = ''
     try {
-      const updated = await acquire(href, version, feedUrl())
+      const updated = await acquire(href, href, version, feedUrl())
       acquired.set(href, updated)
       onupdate(previous, updated)
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
-      busyHref = ''
-      busyProgress = ''
+      running.delete(href)
     }
   }
 
   function heldBook(identifier: string | null, href: string): BookRecord | undefined {
     return (identifier ? libraryByIdentifier.get(identifier) : undefined) ?? acquired.get(href)
-  }
-
-  function busyLabel(label: string): string {
-    return busyProgress ? `${label} ${busyProgress}` : label
   }
 
   // The feed on screen, which an entry's book is recorded as listed in.
@@ -167,6 +163,7 @@
            entries need not have unique hrefs (unsupported ones have none). -->
       {#each feed.entries as entry, index (index)}
         {@const held = heldBook(entry.identifier, entry.href)}
+        {@const progress = running.get(entry.href)}
         <li>
           {#if entry.coverUrl}
             <img class="cover" src={entry.coverUrl} alt="" />
@@ -176,7 +173,12 @@
           <div class="meta">
             <span class="title">{entry.title}</span>
             {#if entry.author}<span class="author">{entry.author}</span>{/if}
-            {#if entry.summary}<span class="summary">{entry.summary}</span>{/if}
+            {#if entry.summary || progress}
+              <div class="detail" class:busy={progress}>
+                {#if entry.summary}<span class="summary">{entry.summary}</span>{/if}
+                {#if progress}<Progress {progress} />{/if}
+              </div>
+            {/if}
           </div>
           {#if entry.kind === 'feed'}
             <button onclick={() => browse(entry.href)}>{t('Browse')}</button>
@@ -185,24 +187,24 @@
           {:else if entry.kind === 'teaser' && held}
             <button onclick={() => onopen(held)}>{t('Open')}</button>
           {:else if entry.kind === 'teaser'}
-            <button disabled={busyHref === entry.href} onclick={() => resolve(entry.href)}>
-              {busyHref === entry.href ? busyLabel(t('Downloading…')) : t('Download')}
+            <button disabled={progress !== undefined} onclick={() => resolve(entry.href)}>
+              {progress ? t('Downloading…') : t('Download')}
             </button>
           {:else if held && offersUpdate(entry.version, held)}
             <button
-              disabled={busyHref === entry.href}
+              disabled={progress !== undefined}
               onclick={() => update(held, entry.href, entry.version)}
             >
-              {busyHref === entry.href ? busyLabel(t('Updating…')) : t('Update available')}
+              {progress ? t('Updating…') : t('Update available')}
             </button>
           {:else if held}
             <button onclick={() => onopen(held)}>{t('Open')}</button>
           {:else}
             <button
-              disabled={busyHref === entry.href}
+              disabled={progress !== undefined}
               onclick={() => download(entry.href, entry.version)}
             >
-              {busyHref === entry.href ? busyLabel(t('Downloading…')) : t('Download')}
+              {progress ? t('Downloading…') : t('Download')}
             </button>
           {/if}
         </li>
@@ -266,6 +268,21 @@
   .summary {
     font-size: 0.85rem;
     color: color-mix(in srgb, CanvasText 70%, Canvas);
+  }
+
+  /* A download's progress takes the summary's place, and the summary keeps
+     its space, so the list does not move. */
+  .detail {
+    display: grid;
+  }
+
+  .detail > :global(*) {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+
+  .detail.busy .summary {
+    visibility: hidden;
   }
 
   p[role='alert'] {

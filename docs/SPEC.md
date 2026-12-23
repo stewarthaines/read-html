@@ -58,9 +58,12 @@ A book downloading from a catalog, or updating, showed only a disabled button re
 
 Accepted when (e2e: `e2e/catalog.spec.ts`; unit: `tests/fetch-progress.test.ts`):
 
-- A catalog entry's Download and Update buttons show how far the download has got while it runs: a percentage when the server says how large the book is, otherwise the amount downloaded so far.
-- While the open book is updating, by its Update button or automatically, the reader shows a status line "Updating the book…" with the same progress, and the settings dialog's Update button shows it too. The line goes when the new version opens or the update fails.
-- `?book=` links keep their progress line as before, in the same format.
+- Progress is a native bar beside a short text saying what is happening. When the server says how large the book is, the bar fills and there is no number. Otherwise the bar moves without filling, with the megabytes read so far beside it, so a slow download can be told from a stuck one. (The same pattern as SEED.html's, whose `src/styles/design-language.md` holds the reasoning.)
+- A button says what is happening ("Downloading…", "Updating…") and is disabled meanwhile. It never shows an amount: a label rewritten at every step resizes the button.
+- A catalog entry shows its bar in place of its summary, and the summary's space is kept. Several entries can download at once, each with its own bar.
+- While the open book is updating, by its Update button or automatically, the reader shows a status line "Updating the book…" with the bar. The settings dialog's Update button is disabled and the bar is under it, on a plain ground rather than the notice colour, which means an update is waiting. The line goes when the new version opens or the update fails.
+- The status text is announced once. The bar and the amount are hidden from assistive technology, so their steps are not announced.
+- `?book=` links show the same bar in their status line.
 
 ## Books that follow a catalog's builds (post-0.13)
 
@@ -151,7 +154,7 @@ Accepted when (e2e: `e2e/place-links.spec.ts`; unit: `tests/place-link.test.ts`)
 
 Accepted when (e2e: `e2e/catalog.spec.ts`; unit: `tests/fetch-progress.test.ts`):
 
-- While a `?book=` link downloads, a status line above the library shows progress: a locale-formatted percentage when the response carries a `Content-Length`, a running size otherwise. When the download ends it reads "Opening the book…" until the reader replaces the library. The line is a live region (`role="status"`), and an error replaces it.
+- While a `?book=` link downloads, a status line above the library shows progress: a bar that fills when the response carries a `Content-Length`, a moving bar and the running size otherwise. When the download ends it reads "Opening the book…" until the reader replaces the library. The line is a live region (`role="status"`), and an error replaces it.
 - While a book is open, the address carries `?book=<its source URL>`, encoded exactly once, for any book whose source URL is known: a `?book=` link, a catalog download, or a library copy of either. A book with no source URL (picker, drag-drop, embedded payload) leaves the bare address. Closing the reader returns to the bare address. Address changes use `history.replaceState`, so the back button behaves as before.
 - A `?book=` link whose URL matches a stored book's source URL opens that stored copy at its saved position, with no download (and so offline). Only a URL no stored book came from is fetched. Replacing a stored copy with a new version at the same URL means deleting it first.
 - A `?book=` link that fails leaves the bare address and shows the error, as before.

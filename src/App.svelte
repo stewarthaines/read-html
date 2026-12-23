@@ -6,10 +6,11 @@
   import { savedCatalogs } from './lib/catalog/saved.svelte'
   import { carryOver, findUpdates, type CatalogUpdate } from './lib/catalog/updates'
   import { downloadFileName, saveBlob } from './lib/library/download'
-  import { locale, t } from './lib/i18n/index.svelte'
-  import { formatProgress, type FetchProgress } from './lib/catalog/fetch-progress'
+  import { t } from './lib/i18n/index.svelte'
+  import { NOT_YET, type FetchProgress } from './lib/catalog/fetch-progress'
   import { settings } from './lib/settings/index.svelte'
   import { applyAppTheme } from './lib/theme/app'
+  import Progress from './lib/ui/Progress.svelte'
   import Library, { type BrowsedCatalog } from './lib/library/Library.svelte'
   import { importBook } from './lib/library/import'
   import Reader from './lib/reader/Reader.svelte'
@@ -70,6 +71,8 @@
   let error = $state('')
   // A `?book=` link on its way in: what the status line says until the reader opens.
   let progress = $state('')
+  // How far its download has got; null when it is not downloading.
+  let downloading = $state.raw<FetchProgress | null>(null)
   // Feature 11: memory-only storage still reads books but keeps nothing.
   let volatileStorage = $state(false)
   // Newer versions catalogs offer for library books, keyed by book id.
@@ -210,10 +213,6 @@
     else setAddress({}, null)
   }
 
-  function describeProgress(step: FetchProgress): string {
-    return `${t('Downloading the book…')} ${formatProgress(step, locale())}`
-  }
-
   async function refresh(): Promise<void> {
     books = await listBooks()
   }
@@ -301,9 +300,11 @@
         return
       }
       progress = t('Downloading the book…')
+      downloading = NOT_YET
       const record = await downloadBook(await storage, url, false, (step) => {
-        progress = describeProgress(step)
+        downloading = step
       })
+      downloading = null
       progress = t('Opening the book…')
       await handleOpen(record, place, restore)
     } catch (cause) {
@@ -311,6 +312,7 @@
       error = cause instanceof Error ? cause.message : String(cause)
     } finally {
       progress = ''
+      downloading = null
     }
   }
 
@@ -376,11 +378,13 @@
   // CFI may not survive the edits, so the new copy opens at the same
   // fraction of the book instead. Consent given to the old copy carries over
   // (same publication) unless the new download recorded its own.
-  // How far the open book's update has got: null when none is running, ''
-  // until the first chunk arrives. The reader shows it as a status line.
-  let updateProgress = $state<string | null>(null)
+  // How far the open book's update has got: null when none is running. The
+  // reader shows it as a status line, and its settings dialog shows it too.
+  let updateProgress = $state.raw<FetchProgress | null>(null)
   async function handleBookUpdate(): Promise<void> {
-    updateProgress = ''
+    // One at a time: pressed and automatic updates both come through here.
+    if (updateProgress) return
+    updateProgress = NOT_YET
     try {
       await takeUpdate()
     } finally {
@@ -399,7 +403,7 @@
       (catalog) => catalog.url === offer.feedUrl && catalog.trustBooks,
     )
     const downloaded = await downloadBook(await storage, offer.href, trusted, (step) => {
-      updateProgress = formatProgress(step, locale())
+      updateProgress = step
     })
     const replaced = downloaded.id !== previous.id
     const patch: Partial<BookRecord> = {
@@ -560,7 +564,10 @@
     </p>
   {/if}
   {#if progress}
-    <p role="status" class="notice">{progress}</p>
+    <div class="notice incoming">
+      <span role="status">{progress}</span>
+      {#if downloading}<Progress progress={downloading} />{/if}
+    </div>
   {/if}
   {#if error}
     <p role="alert">{error}</p>
@@ -582,9 +589,16 @@
 
 <style>
   p[role='alert'],
-  p.notice {
+  .notice {
     margin: 0;
     padding: 0.5rem 1rem;
     border-block-end: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);
+  }
+
+  .incoming {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.6rem;
   }
 </style>

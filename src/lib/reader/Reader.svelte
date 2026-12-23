@@ -4,6 +4,8 @@
   import { t } from '../i18n/index.svelte'
   import SettingsDialog from '../settings/SettingsDialog.svelte'
   import PictureViewer from './PictureViewer.svelte'
+  import type { FetchProgress } from '../catalog/fetch-progress'
+  import Progress from '../ui/Progress.svelte'
   import PageEdges from './PageEdges.svelte'
   import { attachSwipe, type SwipeDirection } from './swipe'
   import { settings, type Spread } from '../settings/index.svelte'
@@ -48,9 +50,8 @@
     ondownload: () => void
     /** Present when a catalog offers a newer version of this book. */
     onupdate?: () => Promise<void>
-    /** How far an update of this book has got: null when none is running,
-     *  '' before the first progress report. */
-    updating?: string | null
+    /** How far an update of this book has got: null when none is running. */
+    updating?: FetchProgress | null
     onclose: () => void
   }
   let {
@@ -515,9 +516,10 @@
         <p role="alert">{error}</p>
       {/if}
       {#if updating !== null}
-        <p role="status" class="update-note">
-          {updating ? `${t('Updating the book…')} ${updating}` : t('Updating the book…')}
-        </p>
+        <div class="update-note">
+          <span role="status">{t('Updating the book…')}</span>
+          <Progress progress={updating} />
+        </div>
       {/if}
       {#if placeMissing}
         <p role="status" class="place-note">
@@ -737,7 +739,10 @@
     inset-block-start: 0;
     inset-inline: 0;
     z-index: 1;
-    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.6rem;
     padding: 0.25rem 1rem;
     background: Canvas;
     border-block-end: 1px solid color-mix(in srgb, CanvasText 20%, Canvas);

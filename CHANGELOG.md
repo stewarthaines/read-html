@@ -8,6 +8,15 @@ Notable changes to READ.html, described from the reader's point of view. Impleme
 
 - In scrolled view with the contents pinned, a chapter's sections are listed beside the text on a wide enough screen; choosing one goes there, and Back returns.
 
+### Changed
+
+- Downloads and updates show a progress bar, and their buttons no longer change size as the download runs.
+
+### Fixed
+
+- Two books downloading from a catalog at once each show their own progress.
+- While a book updates automatically, the Update button in its settings can no longer start a second download.
+
 ## [0.16.0] — 2026-12-19
 
 ### Added

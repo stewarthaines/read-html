@@ -9,6 +9,9 @@ export interface FetchProgress {
   total: number | null
 }
 
+/** A download that has begun but reported nothing yet. */
+export const NOT_YET: FetchProgress = { loaded: 0, total: null }
+
 export async function readWithProgress(
   response: Response,
   onprogress: (progress: FetchProgress) => void,
@@ -30,14 +33,12 @@ export async function readWithProgress(
   return new Blob(chunks as BlobPart[], { type })
 }
 
-/** How far a download has got, for a status line or a button: a percentage
- *  of a known size, otherwise the megabytes read so far. */
-export function formatProgress({ loaded, total }: FetchProgress, locale: string): string {
-  return total === null
-    ? new Intl.NumberFormat(locale, {
-        style: 'unit',
-        unit: 'megabyte',
-        maximumFractionDigits: 1,
-      }).format(loaded / 1_000_000)
-    : new Intl.NumberFormat(locale, { style: 'percent' }).format(loaded / total)
+/** The megabytes read so far, always to one decimal so its width is steady. */
+export function formatAmount(loaded: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'megabyte',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(loaded / 1_000_000)
 }

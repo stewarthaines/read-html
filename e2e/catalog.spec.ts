@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startUnpinned } from './helpers'
 
 // These tests open the contents as a drawer (docs/SPEC.md, pinned by default).
@@ -527,4 +527,113 @@ test('an updating book shows a status line until the new version opens', async (
   await expect(note).toBeVisible()
   await expect(section.getByRole('heading', { name: 'Version Two' })).toBeVisible()
   await expect(note).toHaveCount(0)
+})
+
+// Hands the page half of each named book, then waits for releaseBook(), so a
+// download can be looked at midway. `sized` false leaves out Content-Length.
+async function holdBooks(page: Page, names: string[], sized = true) {
+  await page.addInitScript(
+    ({ names, sized }) => {
+      const releases: Record<string, () => void> = {}
+      Object.assign(window, { releaseBook: (name: string) => releases[name]?.() })
+      const realFetch = window.fetch.bind(window)
+      window.fetch = async (input, init) => {
+        const response = await realFetch(input, init)
+        const url = input instanceof Request ? input.url : String(input)
+        const name = names.find((candidate) => url.endsWith(`/${candidate}`))
+        if (!name) return response
+        const bytes = new Uint8Array(await response.arrayBuffer())
+        const half = Math.floor(bytes.length / 2)
+        const released = new Promise<void>((resolve) => (releases[name] = resolve))
+        const body = new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(bytes.slice(0, half))
+            await released
+            controller.enqueue(bytes.slice(half))
+            controller.close()
+          },
+        })
+        return new Response(body, {
+          headers: sized ? { 'Content-Length': String(bytes.length) } : {},
+        })
+      }
+    },
+    { names, sized },
+  )
+}
+
+async function releaseBook(page: Page, name: string) {
+  await page.evaluate(
+    (name) => (window as unknown as { releaseBook: (name: string) => void }).releaseBook(name),
+    name,
+  )
+}
+
+async function expectHalfway(bar: Locator) {
+  await expect
+    .poll(() => bar.evaluate((element: HTMLProgressElement) => element.position))
+    .toBeCloseTo(0.5, 2)
+}
+
+test('catalog downloads running together each show their own bar, and rows keep their height', async ({
+  page,
+}) => {
+  await holdBooks(page, ['basic-ltr.epub', 'scripted-clips.epub'])
+  await loadFixtureCatalog(page)
+  const basic = page.getByRole('listitem').filter({ hasText: 'Basic LTR' })
+  const clips = page.getByRole('listitem').filter({ hasText: 'Clips Book' })
+  const before = await basic.boundingBox()
+
+  await basic.getByRole('button', { name: 'Download' }).click()
+  await clips.getByRole('button', { name: 'Download' }).click()
+  for (const entry of [basic, clips]) {
+    // The button says what is happening and carries no number.
+    await expect(entry.getByRole('button', { name: 'Downloading…', exact: true })).toBeDisabled()
+    await expectHalfway(entry.locator('progress'))
+  }
+  expect((await basic.boundingBox())?.height).toBe(before?.height)
+
+  // One finishing leaves the other's bar alone.
+  await releaseBook(page, 'basic-ltr.epub')
+  await expect(basic.getByRole('button', { name: 'Open' })).toBeVisible()
+  await expect(basic.locator('progress')).toHaveCount(0)
+  await expectHalfway(clips.locator('progress'))
+  await releaseBook(page, 'scripted-clips.epub')
+  await expect(clips.getByRole('button', { name: 'Open' })).toBeVisible()
+})
+
+test('a download of unknown size shows a moving bar and the amount so far', async ({ page }) => {
+  await holdBooks(page, ['basic-ltr.epub'], false)
+  await page.goto(`/?book=${encodeURIComponent(`${FIXTURES}/basic-ltr.epub`)}`)
+  await expect(page.getByRole('status')).toHaveText('Downloading the book…')
+  await expect(page.locator('progress')).toHaveJSProperty('position', -1)
+  await expect(page.getByText(/^\d+\.\d MB$/)).toBeVisible()
+  await releaseBook(page, 'basic-ltr.epub')
+  await expect(
+    page.frameLocator('iframe').getByRole('heading', { name: 'Chapter One' }),
+  ).toBeVisible()
+})
+
+test('the settings dialog shows an automatic update running and offers no second one', async ({
+  page,
+}) => {
+  await holdBooks(page, ['versioned-v2.epub'])
+  await page.goto('/')
+  await page.setInputFiles('input[type=file]', 'fixtures/build/versioned-v1.epub')
+  const section = page.frameLocator('iframe')
+  await expect(section.getByRole('heading', { name: 'Version One' })).toBeVisible()
+  await page.getByRole('button', { name: 'Library' }).click()
+  await loadRichCatalog(page)
+  await followRichCatalog(page)
+  await page.getByRole('button', { name: 'Library' }).click()
+  await page.getByRole('button', { name: /^Versioned Book/ }).click()
+
+  await expectHalfway(page.locator('main progress'))
+  await page.getByRole('button', { name: 'Settings, update available' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
+  await expect(dialog.getByRole('button', { name: 'Updating…', exact: true })).toBeDisabled()
+  await expectHalfway(dialog.locator('progress'))
+  await expect(dialog.getByRole('status').filter({ hasText: 'Updating the book…' })).toHaveCount(1)
+  await releaseBook(page, 'versioned-v2.epub')
+  await expect(section.getByRole('heading', { name: 'Version Two' })).toBeVisible()
 })

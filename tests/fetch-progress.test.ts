@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import {
-  formatProgress,
+  formatAmount,
   readWithProgress,
   type FetchProgress,
 } from '../src/lib/catalog/fetch-progress'
@@ -61,7 +61,7 @@ test('keeps the response media type on the blob', async () => {
   expect(blob.type).toBe('application/epub+zip')
 })
 
-test('formats progress as a percentage of a known size, else the amount so far', () => {
-  expect(formatProgress({ loaded: 420, total: 1000 }, 'en')).toBe('42%')
-  expect(formatProgress({ loaded: 3_140_000, total: null }, 'en')).toBe('3.1 MB')
+test('formats the amount so far in megabytes, always to one decimal', () => {
+  expect(formatAmount(3_140_000, 'en')).toBe('3.1 MB')
+  expect(formatAmount(4_000_000, 'en')).toBe('4.0 MB')
 })
