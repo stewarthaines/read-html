@@ -11,11 +11,15 @@ Notable changes to READ.html, described from the reader's point of view. Impleme
 ### Changed
 
 - Downloads and updates show a progress bar, and their buttons no longer change size as the download runs.
+- Choosing a chapter in the contents drawer closes the drawer, and reading by keyboard or screen reader carries on from that chapter.
+- The window title names the open book.
 
 ### Fixed
 
 - Two books downloading from a catalog at once each show their own progress.
 - While a book updates automatically, the Update button in its settings can no longer start a second download.
+- After following a link in the book, reading by keyboard or screen reader carries on from where the link leads, and Back returns to the link.
+- Arrow keys and Space on a book's audio or video player control the player instead of turning the page.
 
 ## [0.16.0] — 2026-12-19
 
