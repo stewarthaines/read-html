@@ -15,6 +15,7 @@
   import {
     bookIsScripted,
     contributorsText,
+    goToAndFocus,
     goToPlace,
     languageMapText,
     openBook,
@@ -144,6 +145,18 @@
 
   const toc = $derived(view?.book.toc ?? [])
   const title = $derived(languageMapText(view?.book.metadata?.title))
+
+  // The window title names the open book (docs/SPEC.md, the reader view), so
+  // assistive technology announces which book a window or tab holds; the
+  // app's own title comes back when the book closes.
+  $effect(() => {
+    if (!title) return
+    const appTitle = document.title
+    document.title = `${title} — ${appTitle}`
+    return () => {
+      document.title = appTitle
+    }
+  })
   const author = $derived(contributorsText(view?.book.metadata?.author))
   // Pinning needs room for a readable book beside the column; on a narrower
   // window a pinned setting waits, and the contents open as the drawer.
@@ -350,10 +363,17 @@
     tocDialog.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'center' })
   }
 
-  // The drawer stays open, so a reader can skip between chapters before
-  // closing it, the way a blog's post list works.
+  // Pinned beside the book, the contents stay, so a reader can skip between
+  // chapters. As a drawer they close and focus moves into the book where the
+  // entry leads (docs/SPEC.md), so reading carries on from there.
   function goToEntry(item: TocItem): void {
-    if (item.href) view?.goTo(item.href)
+    if (!item.href || !view) return
+    if (pinned) {
+      void view.goTo(item.href)
+      return
+    }
+    tocDialog.close()
+    void goToAndFocus(view, item.href)
   }
 
   // Pinning moves the contents from the drawer into a column beside the book;

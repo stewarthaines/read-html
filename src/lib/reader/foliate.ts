@@ -7,6 +7,14 @@ import { rewriteDataSrcMarkup } from '../scripting/data-src'
 import { STRIPPABLE_TYPES, stripScripts } from '../scripting/strip'
 import { isBookServingAvailable, servedSectionUrl, startBookServer } from './book-server'
 import { resolvePlace, type PlaceLink } from './place-link'
+import {
+  focusLinkTarget,
+  linkAtRange,
+  linkFocusTarget,
+  trackLinkReturns,
+  type LinkAnchor,
+  type TrackableHistory,
+} from './link-focus'
 
 export interface TocItem {
   label: string
@@ -65,10 +73,6 @@ interface Relocation {
 
 /** The view's own record of moves (links and contents jumps; paging replaces
  *  the current step rather than adding one). */
-interface ViewHistory extends EventTarget {
-  readonly canGoBack: boolean
-  back(): void
-}
 
 interface SectionLoadDetail {
   doc: Document
@@ -78,7 +82,7 @@ interface SectionLoadDetail {
 export interface FoliateViewElement extends HTMLElement {
   book: FoliateBook
   lastLocation?: Relocation
-  history: ViewHistory
+  history: TrackableHistory
   /** True for a `pre-paginated` book, rendered by foliate's fixed-layout
    *  renderer; set by open(). */
   isFixedLayout?: boolean
@@ -88,13 +92,20 @@ export interface FoliateViewElement extends HTMLElement {
   // element re-render via its ResizeObserver; ones that only change a CSS
   // custom property (max-column-count) need this called explicitly, exactly
   // as the paginator does internally for max-inline-size.
-  renderer: HTMLElement & { setStyles?: (css: string) => void; render?: () => void }
+  renderer: HTMLElement & {
+    setStyles?: (css: string) => void
+    render?: () => void
+    /** The section documents on show, with their spine index. */
+    getContents?: () => { index: number; doc: Document }[]
+  }
   open(book: FoliateBook): Promise<void>
   init(options: { lastLocation?: string; showTextStart?: boolean }): Promise<void>
   goTo(target: string | number): Promise<unknown>
   /** Where a CFI or href points, without going there; undefined if nowhere. */
   resolveNavigation(target: string): { index: number } | undefined
   goToFraction(fraction: number): Promise<unknown>
+  /** The CFI of a range in a section. */
+  getCFI(index: number, range: Range): string
   goLeft(): Promise<unknown>
   goRight(): Promise<unknown>
   prev(distance?: number): Promise<void>
@@ -259,6 +270,23 @@ export async function openBook(options: OpenBookOptions): Promise<FoliateViewEle
     const { doc, index } = (event as CustomEvent<SectionLoadDetail>).detail
     options.onSectionLoad(doc, view.isFixedLayout === true, index)
   })
+  // Links inside the book: go to the target, then move focus there, so a
+  // keyboard or screen-reader user continues from where the link led; Back
+  // returns focus to the link (docs/SPEC.md, "Back to where you were").
+  const linkReturns = trackLinkReturns(view.history, (linkCfi) => {
+    view.addEventListener('relocate', () => focusLinkAt(view, linkCfi), { once: true })
+  })
+  view.addEventListener('link', (event) => {
+    event.preventDefault()
+    const { a, href } = (event as CustomEvent<{ a: HTMLAnchorElement; href: string }>).detail
+    const from = view.renderer.getContents?.().find((c) => c.doc === a.ownerDocument)
+    if (from) {
+      const range = a.ownerDocument.createRange()
+      range.selectNodeContents(a)
+      linkReturns.followingLink(view.getCFI(from.index, range))
+    }
+    void goToAndFocus(view, href)
+  })
   view.addEventListener('relocate', (event) => {
     const { cfi, fraction, tocItem, section } = (event as CustomEvent<Relocation>).detail
     options.onRelocate({ cfi, fraction, tocItem: unlistedSection(view, section) ? null : tocItem })
@@ -292,6 +320,29 @@ function unlistedSection(view: FoliateViewElement, section?: { current: number }
         listed(item.subitems ?? []),
     )
   return !listed(view.book.toc ?? [])
+}
+
+/** Go to an href in the book and move focus to where it leads: the
+ *  fragment's element, or the section's body (docs/SPEC.md). */
+export async function goToAndFocus(view: FoliateViewElement, href: string): Promise<void> {
+  const resolved = await view.goTo(href)
+  const { index, anchor } = (resolved ?? {}) as { index?: number; anchor?: LinkAnchor }
+  const doc = view.renderer.getContents?.().find((c) => c.index === index)?.doc
+  const target = doc ? linkFocusTarget(doc, anchor) : null
+  if (target) focusLinkTarget(target)
+}
+
+/** Focus the link at a CFI in the shown section, as Back returns to it. */
+function focusLinkAt(view: FoliateViewElement, linkCfi: string): void {
+  const resolved = view.resolveNavigation(linkCfi) as
+    { index: number; anchor?: (doc: Document) => unknown } | undefined
+  const doc = view.renderer.getContents?.().find((c) => c.index === resolved?.index)?.doc
+  const range = doc ? resolved?.anchor?.(doc) : null
+  const link =
+    typeof range === 'object' && range !== null && 'startContainer' in range
+      ? linkAtRange(range as Range)
+      : null
+  if (link) focusLinkTarget(link)
 }
 
 /** Go to a place in the open book; false when the book has no such place. */

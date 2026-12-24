@@ -53,6 +53,6 @@ test('TOC navigates within the RTL book', async ({ page }) => {
   const drawer = page.getByRole('dialog', { name: 'Contents' })
   await drawer.getByRole('button', { name: 'الفصل الثالث' }).click()
   await expect(section.getByRole('heading', { name: 'الفصل الثالث' })).toBeVisible()
-  // The drawer stays open after a selection, so it can be closed explicitly.
-  await expect(drawer).toBeVisible()
+  // As a drawer, the contents close on a choice.
+  await expect(drawer).not.toBeVisible()
 })
